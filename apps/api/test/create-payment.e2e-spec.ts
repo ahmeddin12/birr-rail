@@ -193,6 +193,28 @@ describe('POST /v1/payments', () => {
   });
 
   describe('provider outcomes', () => {
+    it('refuses a provider not enabled on this deployment, without using up the key', async () => {
+      const key = randomUUID();
+      const response = await createPayment({ amount_minor: 1_000, provider: 'chapa' }, key).expect(
+        400,
+      );
+      expect(errorOf(response).code).toBe('provider_not_enabled');
+      expect(await prisma.idempotencyKey.count({ where: { key } })).toBe(0);
+
+      await createPayment({ amount_minor: 1_000 }, key).expect(201);
+    });
+
+    it('records the charge on the Sandbox side under our payment id', async () => {
+      const payment = paymentOf(await createPayment({ amount_minor: 45_050 }).expect(201));
+      expect(await prisma.sandboxCharge.findUnique({ where: { txRef: payment.id } })).toMatchObject(
+        {
+          amountMinor: 45_050n,
+          status: 'pending',
+          behavior: 'succeed',
+        },
+      );
+    });
+
     it('marks the payment failed when the provider definitely refuses it', async () => {
       const response = await createPayment({
         amount_minor: 1_000,

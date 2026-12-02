@@ -8,9 +8,43 @@ export interface CreatePaymentInput {
 }
 
 export type CreatePaymentResult =
-  | { kind: 'created'; providerRef: string; checkoutUrl: string }
+  /** providerRef is null when the provider assigns its own reference only once the customer pays. */
+  | { kind: 'created'; providerRef: string | null; checkoutUrl: string }
   /** A definite refusal: the provider will never process this payment, so marking it failed is safe. */
   | { kind: 'rejected'; code: string; message: string };
+
+/** A payment's state as the provider reports it when asked directly. The only status Birr Rail trusts. */
+export type VerifyPaymentResult =
+  | {
+      kind: 'found';
+      txRef: string;
+      status: 'pending' | 'succeeded' | 'failed';
+      amountMinor: number;
+      currency: string;
+      /** True unless the provider says the transaction is in test mode. Birr Rail refuses live ones. */
+      live: boolean;
+    }
+  | { kind: 'not_found' };
+
+/** An inbound webhook exactly as received. Signatures cover these bytes, not re-serialized JSON. */
+export interface WebhookRequest {
+  /** As Node delivers them: names lower-cased, repeated headers as arrays. */
+  headers: Readonly<Record<string, string | string[] | undefined>>;
+  rawBody: Buffer;
+}
+
+/**
+ * A webhook whose signature checked out. It only says which payment to look at. The status it
+ * claims is never used: the processor asks the provider with verifyPayment() instead.
+ */
+export interface ParsedWebhook {
+  /** The same for every delivery of one event, so retries and duplicates collapse into one row. */
+  eventId: string;
+  /** The provider's event name, kept for logs and audit. */
+  eventType: string;
+  /** Our payment id as the provider echoes it, or null for events that are not about a payment. */
+  txRef: string | null;
+}
 
 /**
  * The provider's answer is unknown: a timeout, a 5xx or a network error. The payment may or may
@@ -27,8 +61,23 @@ export class ProviderUnavailableError extends Error {
   }
 }
 
+/** A webhook that must not be stored: the signature does not match, or the signed body is unusable. */
+export class InvalidWebhookError extends Error {
+  constructor(
+    readonly reason: 'signature' | 'payload',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'InvalidWebhookError';
+  }
+}
+
 /** One adapter per provider. Adapters return normalized types only; provider formats stay inside. */
 export interface PaymentProvider {
   readonly name: string;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
+  /** Asks the provider directly. Throws ProviderUnavailableError when it gives no usable answer. */
+  verifyPayment(txRef: string): Promise<VerifyPaymentResult>;
+  /** Checks the signature over the raw bytes, then extracts ids. Throws InvalidWebhookError. */
+  parseWebhook(request: WebhookRequest): ParsedWebhook;
 }

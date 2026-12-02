@@ -7,6 +7,7 @@ import { ApiError, toErrorBody } from '../errors/api-error.js';
 import { parseIdempotencyKey } from '../idempotency/idempotency-key.js';
 import { IdempotencyService, type StoredResponse } from '../idempotency/idempotency.service.js';
 import { requestIdOf } from '../logging/request-id.js';
+import { PaymentProviders } from '../providers/payment-providers.js';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 import { type PaymentResponse, toPaymentResponse } from './payment.response.js';
 import { type CreatePaymentOutcome, PaymentsService } from './payments.service.js';
@@ -18,11 +19,12 @@ export class PaymentsController {
   constructor(
     private readonly payments: PaymentsService,
     private readonly idempotency: IdempotencyService,
+    private readonly providers: PaymentProviders,
   ) {}
 
   /**
-   * The body is validated before the Idempotency-Key is claimed, so a rejected body does not use
-   * up the key: the merchant can fix the body and retry with the same key.
+   * The body and provider are checked before the Idempotency-Key is claimed, so a rejected request
+   * does not use up the key: the merchant can fix it and retry with the same key.
    */
   @Post()
   async create(
@@ -32,6 +34,14 @@ export class PaymentsController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {
+    if (this.providers.find(body.provider) === undefined) {
+      throw new ApiError(
+        400,
+        'invalid_request_error',
+        'provider_not_enabled',
+        `Provider "${body.provider}" is not enabled on this deployment.`,
+      );
+    }
     const requestId = requestIdOf(request);
     const result = await this.idempotency.execute(
       {

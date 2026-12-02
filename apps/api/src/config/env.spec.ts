@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
 const DATABASE_URL = 'postgresql://birrrail:s3cret-pw@127.0.0.1:5440/payments';
+const SANDBOX_SECRET = 'sandbox-webhook-secret-0123456789abcdef';
+const CHAPA_TEST_KEY = 'CHASECK_TEST-abcdefghijklmnopqrstuvwxyz';
+const CHAPA_WEBHOOK_SECRET = 'dashboard-secret-hash-1234';
+
+/** The required settings; each test adds what it is about. */
+const base = {
+  BIRRRAIL_DATABASE_URL: DATABASE_URL,
+  BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
+};
 
 describe('parseEnv', () => {
   it('accepts a minimal valid environment and applies defaults', () => {
-    expect(parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL })).toEqual({
+    expect(parseEnv(base)).toEqual({
       NODE_ENV: 'development',
       BIRRRAIL_PORT: 3000,
       BIRRRAIL_DATABASE_URL: DATABASE_URL,
@@ -14,54 +23,109 @@ describe('parseEnv', () => {
       BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: 60,
       BIRRRAIL_SANDBOX_CHECKOUT_URL: 'http://localhost:3000/sandbox/checkout',
       BIRRRAIL_SANDBOX_SLOW_MS: 3_000,
+      BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
     });
   });
 
   it('refuses an idempotency lease too short to cover a provider call', () => {
-    expect(() =>
-      parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL, BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: '1' }),
-    ).toThrow(/BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS/);
+    expect(() => parseEnv({ ...base, BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: '1' })).toThrow(
+      /BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS/,
+    );
   });
 
   it('coerces the port from its string form', () => {
-    const env = parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL, BIRRRAIL_PORT: '8080' });
+    const env = parseEnv({ ...base, BIRRRAIL_PORT: '8080' });
     expect(env.BIRRRAIL_PORT).toBe(8080);
   });
 
   it('rejects a missing database URL', () => {
-    expect(() => parseEnv({})).toThrow(/BIRRRAIL_DATABASE_URL/);
-  });
-
-  it('rejects a database URL that is not Postgres', () => {
-    expect(() => parseEnv({ BIRRRAIL_DATABASE_URL: 'mysql://u:p@127.0.0.1/payments' })).toThrow(
+    expect(() => parseEnv({ BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET })).toThrow(
       /BIRRRAIL_DATABASE_URL/,
     );
   });
 
+  it('rejects a database URL that is not Postgres', () => {
+    expect(() =>
+      parseEnv({ ...base, BIRRRAIL_DATABASE_URL: 'mysql://u:p@127.0.0.1/payments' }),
+    ).toThrow(/BIRRRAIL_DATABASE_URL/);
+  });
+
   it.each(['0', '65536', '3000.5', 'abc'])('rejects port %s', (port) => {
-    expect(() => parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL, BIRRRAIL_PORT: port })).toThrow(
-      /BIRRRAIL_PORT/,
-    );
+    expect(() => parseEnv({ ...base, BIRRRAIL_PORT: port })).toThrow(/BIRRRAIL_PORT/);
   });
 
   it('rejects an unknown NODE_ENV', () => {
-    expect(() => parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL, NODE_ENV: 'staging' })).toThrow(
-      /NODE_ENV/,
-    );
+    expect(() => parseEnv({ ...base, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });
 
   it('rejects an unknown log level', () => {
-    expect(() =>
-      parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL, BIRRRAIL_LOG_LEVEL: 'verbose' }),
-    ).toThrow(/BIRRRAIL_LOG_LEVEL/);
+    expect(() => parseEnv({ ...base, BIRRRAIL_LOG_LEVEL: 'verbose' })).toThrow(
+      /BIRRRAIL_LOG_LEVEL/,
+    );
   });
 
   it('never echoes the rejected value, which may contain a password', () => {
     const message = errorMessageOf(() =>
-      parseEnv({ BIRRRAIL_DATABASE_URL: 'mysql://birrrail:s3cret-pw@127.0.0.1/payments' }),
+      parseEnv({ ...base, BIRRRAIL_DATABASE_URL: 'mysql://birrrail:s3cret-pw@127.0.0.1/payments' }),
     );
     expect(message).toContain('BIRRRAIL_DATABASE_URL');
     expect(message).not.toContain('s3cret-pw');
+  });
+
+  it('requires the sandbox webhook secret, at least 32 characters long', () => {
+    expect(() => parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL })).toThrow(
+      /BIRRRAIL_SANDBOX_WEBHOOK_SECRET/,
+    );
+    expect(() => parseEnv({ ...base, BIRRRAIL_SANDBOX_WEBHOOK_SECRET: 'too-short' })).toThrow(
+      /BIRRRAIL_SANDBOX_WEBHOOK_SECRET/,
+    );
+  });
+
+  describe('Chapa', () => {
+    it('is off unless configured', () => {
+      const env = parseEnv(base);
+      expect(env.BIRRRAIL_CHAPA_SECRET_KEY).toBeUndefined();
+      expect(env.BIRRRAIL_CHAPA_WEBHOOK_SECRET).toBeUndefined();
+    });
+
+    it('accepts a test key together with a webhook secret', () => {
+      const env = parseEnv({
+        ...base,
+        BIRRRAIL_CHAPA_SECRET_KEY: CHAPA_TEST_KEY,
+        BIRRRAIL_CHAPA_WEBHOOK_SECRET: CHAPA_WEBHOOK_SECRET,
+      });
+      expect(env.BIRRRAIL_CHAPA_SECRET_KEY).toBe(CHAPA_TEST_KEY);
+    });
+
+    it('refuses to start with a live key, and never echoes it', () => {
+      const live = 'CHASECK-liveKeyThatMustNeverBeLogged';
+      const message = errorMessageOf(() =>
+        parseEnv({
+          ...base,
+          BIRRRAIL_CHAPA_SECRET_KEY: live,
+          BIRRRAIL_CHAPA_WEBHOOK_SECRET: CHAPA_WEBHOOK_SECRET,
+        }),
+      );
+      expect(message).toMatch(/BIRRRAIL_CHAPA_SECRET_KEY/);
+      expect(message).toMatch(/refuses live keys/);
+      expect(message).not.toContain(live);
+    });
+
+    it.each([
+      ['a key without a webhook secret', { BIRRRAIL_CHAPA_SECRET_KEY: CHAPA_TEST_KEY }],
+      ['a webhook secret without a key', { BIRRRAIL_CHAPA_WEBHOOK_SECRET: CHAPA_WEBHOOK_SECRET }],
+    ])('refuses %s', (_case, chapa) => {
+      expect(() => parseEnv({ ...base, ...chapa })).toThrow(/BIRRRAIL_CHAPA_WEBHOOK_SECRET/);
+    });
+
+    it('treats empty values, as in NAME= in .env, as not configured', () => {
+      const env = parseEnv({
+        ...base,
+        BIRRRAIL_CHAPA_SECRET_KEY: '',
+        BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',
+      });
+      expect(env.BIRRRAIL_CHAPA_SECRET_KEY).toBeUndefined();
+    });
   });
 });
 

@@ -23,6 +23,12 @@ describe('createPaymentRequestSchema', () => {
     expect(createPaymentRequestSchema.parse(request)).toEqual(request);
   });
 
+  it('accepts chapa as a provider name', () => {
+    expect(
+      createPaymentRequestSchema.parse({ amount_minor: 45_050, provider: 'chapa' }).provider,
+    ).toBe('chapa');
+  });
+
   it.each<[string, Record<string, unknown>]>([
     ['an unknown field (typo of amount_minor)', { amount: 45_050 }],
     ['an extra unknown field', { amount_minor: 45_050, amout_minor: 1 }],

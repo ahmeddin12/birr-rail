@@ -123,3 +123,29 @@ model IdempotencyKey {
   @@unique([merchantId, key])
   @@map("idempotency_keys")
 }
+
+enum SandboxChargeStatus {
+  pending
+  succeeded
+  failed
+
+  @@map("sandbox_charge_status")
+}
+
+/// Birr Rail Sandbox's own records: the fake provider's side of a payment, not Birr Rail's.
+/// Only the Sandbox reads or writes it. Birr Rail learns a charge's state the way it would from
+/// a real provider: by calling verifyPayment(). No foreign key, because the provider does not
+/// know our tables.
+model SandboxCharge {
+  /// Our payment id, as the provider received it. Text: a provider does not know our id format.
+  txRef       String              @id @map("tx_ref")
+  /// The migration adds CHECK (amount_minor > 0).
+  amountMinor BigInt              @map("amount_minor")
+  status      SandboxChargeStatus @default(pending)
+  /// One of SANDBOX_BEHAVIORS: what the checkout page sends once the customer pays.
+  behavior    String
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("sandbox_charges")
+}

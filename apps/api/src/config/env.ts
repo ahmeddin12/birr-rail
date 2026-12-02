@@ -1,23 +1,51 @@
+import { CHAPA_TEST_SECRET_KEY_PREFIX, isChapaTestSecretKey } from '@birr-rail/provider-kit';
 import { z } from 'zod';
 
 export const ENV = Symbol('ENV');
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  BIRRRAIL_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-  BIRRRAIL_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  BIRRRAIL_LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info'),
-  /** How long a customer has to pay before the payment may expire. */
-  BIRRRAIL_PAYMENT_TTL_MINUTES: z.coerce.number().int().min(1).max(1_440).default(30),
-  /** How long a request may hold an Idempotency-Key. Must exceed the slowest provider call. */
-  BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: z.coerce.number().int().min(5).max(3_600).default(60),
-  BIRRRAIL_SANDBOX_CHECKOUT_URL: z
-    .url({ protocol: /^https?$/ })
-    .default('http://localhost:3000/sandbox/checkout'),
-  BIRRRAIL_SANDBOX_SLOW_MS: z.coerce.number().int().min(0).max(30_000).default(3_000),
-});
+/** An unset variable and an empty one (`NAME=` in .env) both mean: not configured. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    BIRRRAIL_PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    BIRRRAIL_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    BIRRRAIL_LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    /** How long a customer has to pay before the payment may expire. */
+    BIRRRAIL_PAYMENT_TTL_MINUTES: z.coerce.number().int().min(1).max(1_440).default(30),
+    /** How long a request may hold an Idempotency-Key. Must exceed the slowest provider call. */
+    BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: z.coerce.number().int().min(5).max(3_600).default(60),
+    BIRRRAIL_SANDBOX_CHECKOUT_URL: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:3000/sandbox/checkout'),
+    BIRRRAIL_SANDBOX_SLOW_MS: z.coerce.number().int().min(0).max(30_000).default(3_000),
+    /** Signs the Sandbox's webhooks. Required: a default would be a secret everyone knows. */
+    BIRRRAIL_SANDBOX_WEBHOOK_SECRET: z.string().min(32),
+    /** Chapa in test mode, optional. Without it, payments can use only the Sandbox. */
+    BIRRRAIL_CHAPA_SECRET_KEY: optional(
+      z
+        .string()
+        .refine(
+          isChapaTestSecretKey,
+          `must be a Chapa test key (${CHAPA_TEST_SECRET_KEY_PREFIX}…): Birr Rail is sandbox-only and refuses live keys`,
+        ),
+    ),
+    /** The "secret hash" from Chapa's dashboard webhook settings. Chapa signs webhooks with it. */
+    BIRRRAIL_CHAPA_WEBHOOK_SECRET: optional(z.string().min(16)),
+  })
+  .refine(
+    (env) =>
+      (env.BIRRRAIL_CHAPA_SECRET_KEY === undefined) ===
+      (env.BIRRRAIL_CHAPA_WEBHOOK_SECRET === undefined),
+    {
+      path: ['BIRRRAIL_CHAPA_WEBHOOK_SECRET'],
+      message: 'set together with BIRRRAIL_CHAPA_SECRET_KEY: Chapa needs both or neither',
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 

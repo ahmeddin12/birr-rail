@@ -24,6 +24,11 @@ export default defineConfig({
       BIRRRAIL_LOG_LEVEL: logLevelOverride ?? 'silent',
       // The app under test reads BIRRRAIL_DATABASE_URL; point it at the guarded test database.
       BIRRRAIL_DATABASE_URL: resolveTestDatabaseUrl(process.env),
+      // A fixed test-only value, so tests can sign Sandbox webhooks. Never used outside tests.
+      BIRRRAIL_SANDBOX_WEBHOOK_SECRET: 'e2e-only-sandbox-webhook-secret-0123456789',
+      // Chapa stays off in e2e unless a test turns it on explicitly.
+      BIRRRAIL_CHAPA_SECRET_KEY: '',
+      BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',
     },
   },
 });

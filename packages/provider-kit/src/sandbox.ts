@@ -1,38 +1,115 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { z } from 'zod';
 import {
   type CreatePaymentInput,
   type CreatePaymentResult,
+  InvalidWebhookError,
+  type ParsedWebhook,
   type PaymentProvider,
   ProviderUnavailableError,
+  type VerifyPaymentResult,
+  type WebhookRequest,
 } from './provider.js';
+import { signTimestamped, verifyTimestamped } from './webhook-signature.js';
 
 export const SANDBOX_PROVIDER = 'sandbox';
 
-/** Each payment picks its behaviour with metadata.sandbox_behavior. The default is succeed. */
-export const SANDBOX_BEHAVIORS = ['succeed', 'decline', 'unavailable', 'slow'] as const;
+/**
+ * Each payment picks its behaviour with metadata.sandbox_behavior. The default is succeed.
+ * decline, unavailable and slow shape the create call; the webhook behaviours shape what the
+ * checkout page sends once the customer pays.
+ */
+export const SANDBOX_BEHAVIORS = [
+  'succeed',
+  'decline',
+  'unavailable',
+  'slow',
+  'duplicate_webhook',
+  'out_of_order',
+  'never_confirms',
+] as const;
+
+export type SandboxBehavior = (typeof SANDBOX_BEHAVIORS)[number];
+
+export const isSandboxBehavior = (value: unknown): value is SandboxBehavior =>
+  (SANDBOX_BEHAVIORS as readonly unknown[]).includes(value);
+
+export type SandboxChargeStatus = 'pending' | 'succeeded' | 'failed';
+
+export interface SandboxCharge {
+  txRef: string;
+  amountMinor: number;
+  status: SandboxChargeStatus;
+  behavior: SandboxBehavior;
+}
+
+/**
+ * The fake provider's own records. Kept outside the provider object because the checkout page
+ * (API process) and the webhook worker (another process) must see the same charges.
+ */
+export interface SandboxStore {
+  create(charge: Omit<SandboxCharge, 'status'>): Promise<void>;
+  find(txRef: string): Promise<SandboxCharge | null>;
+}
+
+export const SANDBOX_SIGNATURE_HEADER = 'birr-rail-sandbox-signature';
+
+/** What the sandbox posts to /v1/webhooks/sandbox. data.status is informational and never trusted. */
+export interface SandboxWebhookEvent {
+  id: string;
+  type: 'charge.succeeded' | 'charge.failed';
+  created_at: string;
+  data: { tx_ref: string; status: SandboxChargeStatus };
+}
+
+const sandboxWebhookBody = z.object({
+  id: z.string().min(1).max(255),
+  type: z.string().max(100),
+  data: z.object({ tx_ref: z.string() }),
+});
+
+/** Serializes and signs a sandbox webhook. Used by the checkout page and by tests. */
+export function signSandboxWebhook(
+  event: SandboxWebhookEvent,
+  secret: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): { body: string; signature: string } {
+  const body = JSON.stringify(event);
+  return { body, signature: signTimestamped(secret, body, nowSeconds) };
+}
 
 export interface SandboxProviderOptions {
   /** The payment id is appended to form each checkout URL. No trailing slash. */
   checkoutBaseUrl: string;
-  /** How long the slow behaviour waits before succeeding. */
+  /** How long the slow behaviour waits before answering. */
   slowDelayMs: number;
+  webhookSecret: string;
+  store: SandboxStore;
+  /** Unix seconds; replaced in tests of the signature's time window. */
+  now?: () => number;
 }
 
 /** Birr Rail Sandbox: a fake provider for demos and tests. It never touches real money. */
 export class SandboxProvider implements PaymentProvider {
   readonly name = SANDBOX_PROVIDER;
 
-  constructor(private readonly options: SandboxProviderOptions) {}
+  private readonly now: () => number;
+
+  constructor(private readonly options: SandboxProviderOptions) {
+    this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
+  }
 
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
     const behavior = input.metadata.sandbox_behavior ?? 'succeed';
+    if (!isSandboxBehavior(behavior)) {
+      return {
+        kind: 'rejected',
+        code: 'sandbox_unknown_behavior',
+        message: `Unknown sandbox_behavior. Use one of: ${SANDBOX_BEHAVIORS.join(', ')}.`,
+      };
+    }
     switch (behavior) {
-      case 'succeed':
-        return this.checkoutFor(input);
-      case 'slow':
-        await sleep(this.options.slowDelayMs);
-        return this.checkoutFor(input);
       case 'decline':
         return {
           kind: 'rejected',
@@ -44,12 +121,73 @@ export class SandboxProvider implements PaymentProvider {
           this.name,
           'simulated outage (sandbox_behavior=unavailable)',
         );
+      case 'slow':
+        // The charge exists before the slow answer arrives, like a real provider that created
+        // the checkout but answered after the caller gave up.
+        await this.record(input, behavior);
+        await sleep(this.options.slowDelayMs);
+        return this.checkoutFor(input);
       default:
-        return {
-          kind: 'rejected',
-          code: 'sandbox_unknown_behavior',
-          message: `Unknown sandbox_behavior. Use one of: ${SANDBOX_BEHAVIORS.join(', ')}.`,
-        };
+        await this.record(input, behavior);
+        return this.checkoutFor(input);
+    }
+  }
+
+  async verifyPayment(txRef: string): Promise<VerifyPaymentResult> {
+    let charge: SandboxCharge | null;
+    try {
+      charge = await this.options.store.find(txRef);
+    } catch {
+      throw new ProviderUnavailableError(this.name, 'sandbox records unreachable');
+    }
+    if (charge === null) {
+      return { kind: 'not_found' };
+    }
+    return {
+      kind: 'found',
+      txRef: charge.txRef,
+      status: charge.status,
+      amountMinor: charge.amountMinor,
+      currency: 'ETB',
+      live: false,
+    };
+  }
+
+  parseWebhook(request: WebhookRequest): ParsedWebhook {
+    const signature = request.headers[SANDBOX_SIGNATURE_HEADER];
+    if (
+      typeof signature !== 'string' ||
+      !verifyTimestamped(this.options.webhookSecret, signature, request.rawBody, this.now())
+    ) {
+      throw new InvalidWebhookError(
+        'signature',
+        `Missing, expired or invalid ${SANDBOX_SIGNATURE_HEADER}`,
+      );
+    }
+
+    let json: unknown;
+    try {
+      json = JSON.parse(request.rawBody.toString('utf8'));
+    } catch {
+      throw new InvalidWebhookError('payload', 'Webhook body is not JSON');
+    }
+    const parsed = sandboxWebhookBody.safeParse(json);
+    if (!parsed.success) {
+      throw new InvalidWebhookError('payload', 'Webhook body is not a sandbox event');
+    }
+    return { eventId: parsed.data.id, eventType: parsed.data.type, txRef: parsed.data.data.tx_ref };
+  }
+
+  private async record(input: CreatePaymentInput, behavior: SandboxBehavior): Promise<void> {
+    try {
+      await this.options.store.create({
+        txRef: input.txRef,
+        amountMinor: input.amountMinor,
+        behavior,
+      });
+    } catch {
+      // To the caller this is the provider failing mid-request: the outcome is unknown.
+      throw new ProviderUnavailableError(this.name, 'sandbox records unreachable');
     }
   }
 

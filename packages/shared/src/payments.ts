@@ -7,7 +7,8 @@ const metadataValue = z.union([z.string().max(500), z.number(), z.boolean(), z.n
 export const createPaymentRequestSchema = z.strictObject({
   amount_minor: amountMinorSchema,
   currency: z.literal('ETB').default('ETB'),
-  provider: z.enum(['sandbox']).default('sandbox'),
+  // Known names only. Whether a provider is enabled on this deployment is checked by the API.
+  provider: z.enum(['sandbox', 'chapa']).default('sandbox'),
   merchant_reference: z.string().min(1).max(255).optional(),
   // http(s) only: a javascript: or data: URL here would end up in a redirect.
   return_url: z
