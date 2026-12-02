@@ -16,8 +16,17 @@ export function buildPinoHttpOptions(env: Pick<Env, 'BIRRRAIL_LOG_LEVEL'>): Opti
       return id;
     },
     // API keys travel in Authorization; dashboard sessions in cookies. Neither may reach the logs.
+    // Webhook signatures too: Chapa-Signature is the same value on every webhook, so a logged
+    // copy is as good as the secret to anyone who trusts that header alone.
     redact: {
-      paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+      paths: [
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'res.headers["set-cookie"]',
+        'req.headers["chapa-signature"]',
+        'req.headers["x-chapa-signature"]',
+        'req.headers["birr-rail-sandbox-signature"]',
+      ],
       censor: '[redacted]',
     },
     // Orchestrator probes hit these every few seconds and would drown out real traffic.

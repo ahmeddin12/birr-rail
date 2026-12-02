@@ -49,6 +49,18 @@ describe('pino-http options', () => {
     expect(output).toContain('[redacted]');
   });
 
+  it('redacts webhook signature headers', async () => {
+    const { lines } = await logOneRequest('/v1/webhooks/chapa', {
+      'chapa-signature': 'static-signature-must-not-be-logged',
+      'x-chapa-signature': 'body-signature-must-not-be-logged',
+      'birr-rail-sandbox-signature': 't=1,v1=sandbox-signature-must-not-be-logged',
+    });
+    await vi.waitFor(() => {
+      expect(lines).toHaveLength(1);
+    });
+    expect(lines.join('')).not.toContain('must-not-be-logged');
+  });
+
   it('generates a request id, returns it in the Request-Id header and logs it', async () => {
     const { response, lines } = await logOneRequest('/v1/payments');
     await vi.waitFor(() => {

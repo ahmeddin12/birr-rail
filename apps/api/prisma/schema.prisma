@@ -149,3 +149,44 @@ model SandboxCharge {
 
   @@map("sandbox_charges")
 }
+
+enum WebhookEventStatus {
+  /// Stored and waiting for the worker. A row in this status is a job.
+  received
+  /// Done. outcome says what processing concluded, including "nothing to do".
+  processed
+  /// Gave up after too many failed attempts. Needs a person.
+  dead
+
+  @@map("webhook_event_status")
+}
+
+/// Every inbound provider webhook, stored before anything acts on it. This table is also the
+/// worker's queue: storing an event and queueing it is one insert, so neither can happen alone.
+model ProviderWebhookEvent {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider        String
+  /// The provider's id for the event, or a hash of its bytes when it sends none (Chapa).
+  /// Unique per provider, so a redelivered event is stored once.
+  providerEventId String             @map("provider_event_id")
+  eventType       String             @map("event_type")
+  /// Our payment id as the webhook claims it. Unverified until the worker asks the provider.
+  txRef           String?            @map("tx_ref")
+  /// The exact bytes received. Can hold customer names, emails and phone numbers: never log it.
+  rawBody         Bytes              @map("raw_body")
+  status          WebhookEventStatus @default(received)
+  attempts        Int                @default(0)
+  /// Not claimable before this time; moved forward to back off after a failed attempt.
+  availableAt     DateTime           @default(now()) @map("available_at") @db.Timestamptz(6)
+  /// Set while a worker holds the row. If that worker crashes, the row is claimable again after it.
+  lockedUntil     DateTime?          @map("locked_until") @db.Timestamptz(6)
+  /// What processing concluded, e.g. "applied", "unchanged", "payment_not_found".
+  outcome         String?
+  lastError       String?            @map("last_error")
+  receivedAt      DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt     DateTime?          @map("processed_at") @db.Timestamptz(6)
+
+  @@unique([provider, providerEventId])
+  @@index([status, availableAt])
+  @@map("provider_webhook_events")
+}
