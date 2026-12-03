@@ -7,7 +7,10 @@ import {
   type ParsedWebhook,
   type PaymentProvider,
   ProviderUnavailableError,
+  type RefundInput,
+  type RefundResult,
   type VerifyPaymentResult,
+  type VerifyRefundResult,
   type WebhookRequest,
 } from '../provider.js';
 import { hexDigestMatches, hmacSha256Hex } from '../webhook-signature.js';
@@ -60,6 +63,28 @@ const webhookBody = z.object({ event: z.string().optional(), tx_ref: z.string().
 const STATUSES = new Map<string, 'pending' | 'succeeded' | 'failed'>([
   ['pending', 'pending'],
   ['success', 'succeeded'],
+  ['failed', 'failed'],
+]);
+
+// Refunds: unconfirmed against a test account. The docs show POST /refund/<ref> with an optional
+// amount and a merchant reference, processed asynchronously (initiated, processing, refunded or
+// reversed), and GET /refund/<ref>/verify. Which reference each path takes, and whether test mode
+// supports refunds at all, must be checked before relying on this.
+const refundResponse = z.object({
+  data: z.looseObject({ status: z.string().optional() }).optional(),
+});
+
+const verifyRefundResponse = z.object({
+  data: z.object({ status: z.string(), amount: z.union([z.string(), z.number()]) }),
+});
+
+const REFUND_STATUSES = new Map<string, 'pending' | 'succeeded' | 'failed'>([
+  ['initiated', 'pending'],
+  ['processing', 'pending'],
+  ['pending', 'pending'],
+  ['refunded', 'succeeded'],
+  ['success', 'succeeded'],
+  ['reversed', 'failed'],
   ['failed', 'failed'],
 ]);
 
@@ -155,6 +180,57 @@ export class ChapaProvider implements PaymentProvider {
       currency: data.currency,
       live: data.mode !== 'test',
     };
+  }
+
+  async refund(input: RefundInput): Promise<RefundResult> {
+    const { status, body } = await this.call('POST', `/refund/${encodeURIComponent(input.txRef)}`, {
+      amount: santimToBirr(input.amountMinor),
+      // Unique per refund at Chapa, so a retried request cannot refund twice.
+      reference: input.refundId,
+      ...(input.reason === null ? {} : { reason: input.reason }),
+    });
+    if (isSuccess(status)) {
+      const parsed = refundResponse.safeParse(body);
+      if (!parsed.success) {
+        throw new ProviderUnavailableError(this.name, 'unrecognized refund response');
+      }
+      // Chapa processes refunds asynchronously; only an explicit 'refunded' is final.
+      const final = REFUND_STATUSES.get(parsed.data.data?.status ?? '') === 'succeeded';
+      return { kind: final ? 'succeeded' : 'pending', providerRef: null };
+    }
+    if (isTransient(status)) {
+      throw new ProviderUnavailableError(this.name, `refund returned HTTP ${status}`);
+    }
+    return {
+      kind: 'rejected',
+      code: `chapa_http_${status}`,
+      message: messageOf(body) ?? `Chapa refused the refund (HTTP ${status}).`,
+    };
+  }
+
+  async verifyRefund(refundId: string): Promise<VerifyRefundResult> {
+    const { status, body } = await this.call(
+      'GET',
+      `/refund/${encodeURIComponent(refundId)}/verify`,
+    );
+    if (status === 404) {
+      return { kind: 'not_found' };
+    }
+    if (!isSuccess(status)) {
+      throw new ProviderUnavailableError(this.name, `refund verify returned HTTP ${status}`);
+    }
+    const parsed = verifyRefundResponse.safeParse(body);
+    const mapped = parsed.success ? REFUND_STATUSES.get(parsed.data.data.status) : undefined;
+    if (!parsed.success || mapped === undefined) {
+      throw new ProviderUnavailableError(this.name, 'unrecognized refund verify response');
+    }
+    let amountMinor: number;
+    try {
+      amountMinor = birrToSantim(parsed.data.data.amount);
+    } catch {
+      throw new ProviderUnavailableError(this.name, 'unrecognized amount in refund verify');
+    }
+    return { kind: 'found', status: mapped, amountMinor };
   }
 
   /**

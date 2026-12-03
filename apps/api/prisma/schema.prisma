@@ -22,6 +22,7 @@ model Merchant {
   webhookEndpoint WebhookEndpoint?
   outboxEvents    OutboxEvent[]
   ledgerAccounts  LedgerAccount[]
+  refunds         Refund[]
 
   @@map("merchants")
 }
@@ -75,6 +76,7 @@ model Payment {
   events            PaymentEvent[]
   outboxEvents      OutboxEvent[]
   ledgerEntries     LedgerEntry[]
+  refunds           Refund[]
 
   @@unique([provider, providerRef])
   @@index([merchantId])
@@ -316,6 +318,8 @@ model LedgerEntry {
   amountMinor BigInt        @map("amount_minor")
   paymentId   String?       @map("payment_id") @db.Uuid
   payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  refundId    String?       @map("refund_id") @db.Uuid
+  refund      Refund?       @relation(fields: [refundId], references: [id], onDelete: Restrict)
   description String
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -324,4 +328,49 @@ model LedgerEntry {
   @@index([postingId])
   @@index([paymentId])
   @@map("ledger_entries")
+}
+
+enum RefundStatus {
+  /// Recorded; the provider has it, or its answer is not known yet.
+  pending
+  succeeded
+  failed
+
+  @@map("refund_status")
+}
+
+/// Money returned to a customer: all or part of a succeeded payment. Pending and succeeded
+/// refunds together never exceed the payment's amount: refunds are created under the payment's
+/// row lock. Status changes only through RefundsService.settle().
+model Refund {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId     String        @map("payment_id") @db.Uuid
+  payment       Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  merchantId    String        @map("merchant_id") @db.Uuid
+  merchant      Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  /// Integer santim. The migration adds CHECK (amount_minor > 0).
+  amountMinor   BigInt        @map("amount_minor")
+  status        RefundStatus  @default(pending)
+  reason        String?
+  /// Why the provider refused it, when it did.
+  failureCode   String?       @map("failure_code")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  ledgerEntries LedgerEntry[]
+
+  @@index([paymentId])
+  @@index([merchantId, createdAt])
+  @@map("refunds")
+}
+
+/// Birr Rail Sandbox's own refund records, like sandbox_charges: the provider's side.
+model SandboxRefund {
+  /// Our refund id, as the provider received it: its idempotency key for the refund.
+  refundId    String   @id @map("refund_id")
+  txRef       String   @map("tx_ref")
+  amountMinor BigInt   @map("amount_minor")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([txRef])
+  @@map("sandbox_refunds")
 }

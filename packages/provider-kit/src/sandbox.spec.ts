@@ -4,6 +4,8 @@ import {
   SANDBOX_SIGNATURE_HEADER,
   type SandboxCharge,
   SandboxProvider,
+  type SandboxRefund,
+  type SandboxRefundOutcome,
   type SandboxStore,
   type SandboxWebhookEvent,
   signSandboxWebhook,
@@ -27,6 +29,27 @@ class MemoryStore implements SandboxStore {
   find(txRef: string): Promise<SandboxCharge | null> {
     if (this.failing) return Promise.reject(new Error('connection refused'));
     return Promise.resolve(this.charges.get(txRef) ?? null);
+  }
+
+  readonly refunds = new Map<string, SandboxRefund>();
+
+  createRefund(refund: SandboxRefund): Promise<SandboxRefundOutcome> {
+    if (this.failing) return Promise.reject(new Error('connection refused'));
+    if (this.refunds.has(refund.refundId)) return Promise.resolve('duplicate');
+    const charge = this.charges.get(refund.txRef);
+    const refunded = [...this.refunds.values()]
+      .filter((existing) => existing.txRef === refund.txRef)
+      .reduce((sum, existing) => sum + existing.amountMinor, 0);
+    if (charge?.status !== 'succeeded' || refunded + refund.amountMinor > charge.amountMinor) {
+      return Promise.resolve('not_refundable');
+    }
+    this.refunds.set(refund.refundId, refund);
+    return Promise.resolve('created');
+  }
+
+  findRefund(refundId: string): Promise<SandboxRefund | null> {
+    if (this.failing) return Promise.reject(new Error('connection refused'));
+    return Promise.resolve(this.refunds.get(refundId) ?? null);
   }
 }
 
@@ -223,5 +246,78 @@ describe('SandboxProvider.parseWebhook', () => {
       NOW,
     );
     expect(() => deliver(body, signature)).toThrow(expect.objectContaining({ reason: 'payload' }));
+  });
+});
+
+describe('SandboxProvider.refund', () => {
+  const paidCharge = (): MemoryStore => {
+    const store = new MemoryStore();
+    store.charges.set(TX_REF, {
+      txRef: TX_REF,
+      amountMinor: 45_050,
+      status: 'succeeded',
+      behavior: 'succeed',
+      returnUrl: null,
+    });
+    return store;
+  };
+  const refundOf = (amountMinor: number, refundId = 'refund-1') => ({
+    refundId,
+    txRef: TX_REF,
+    amountMinor,
+    reason: null,
+  });
+
+  it('refunds part of a succeeded charge at once and can be verified', async () => {
+    const { sandbox } = sandboxWith(paidCharge());
+
+    expect(await sandbox.refund(refundOf(10_000))).toEqual({
+      kind: 'succeeded',
+      providerRef: 'sbx_ref_refund-1',
+    });
+    expect(await sandbox.verifyRefund('refund-1')).toEqual({
+      kind: 'found',
+      status: 'succeeded',
+      amountMinor: 10_000,
+    });
+  });
+
+  it('refuses more than is left on the charge', async () => {
+    const { sandbox } = sandboxWith(paidCharge());
+    await sandbox.refund(refundOf(40_000, 'refund-1'));
+
+    expect(await sandbox.refund(refundOf(5_051, 'refund-2'))).toMatchObject({
+      kind: 'rejected',
+      code: 'sandbox_not_refundable',
+    });
+    expect(await sandbox.refund(refundOf(5_050, 'refund-3'))).toMatchObject({ kind: 'succeeded' });
+  });
+
+  it('refuses a charge that never succeeded', async () => {
+    const { sandbox } = sandboxWith();
+    await sandbox.createPayment(input());
+    expect(await sandbox.refund(refundOf(1_000))).toMatchObject({ kind: 'rejected' });
+  });
+
+  it('treats a repeated refund id as the same refund, refunding nothing more', async () => {
+    const store = paidCharge();
+    const { sandbox } = sandboxWith(store);
+    await sandbox.refund(refundOf(45_050));
+
+    expect(await sandbox.refund(refundOf(45_050))).toMatchObject({ kind: 'succeeded' });
+    expect(store.refunds.size).toBe(1);
+  });
+
+  it('reports an unknown refund as not found', async () => {
+    const { sandbox } = sandboxWith();
+    expect(await sandbox.verifyRefund('nope')).toEqual({ kind: 'not_found' });
+  });
+
+  it('reports an unknown outcome when its records are unreachable', async () => {
+    const store = paidCharge();
+    store.failing = true;
+    const { sandbox } = sandboxWith(store);
+    await expect(sandbox.refund(refundOf(1_000))).rejects.toBeInstanceOf(ProviderUnavailableError);
+    await expect(sandbox.verifyRefund('refund-1')).rejects.toBeInstanceOf(ProviderUnavailableError);
   });
 });

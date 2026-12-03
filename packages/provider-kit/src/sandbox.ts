@@ -8,7 +8,10 @@ import {
   type ParsedWebhook,
   type PaymentProvider,
   ProviderUnavailableError,
+  type RefundInput,
+  type RefundResult,
   type VerifyPaymentResult,
+  type VerifyRefundResult,
   type WebhookRequest,
 } from './provider.js';
 import { signTimestamped, verifyTimestamped } from './webhook-signature.js';
@@ -46,6 +49,19 @@ export interface SandboxCharge {
   returnUrl: string | null;
 }
 
+export interface SandboxRefund {
+  refundId: string;
+  txRef: string;
+  amountMinor: number;
+}
+
+/**
+ * created: recorded now. duplicate: this refund id was already recorded, so nothing more is
+ * refunded (a provider-side idempotency key). not_refundable: no succeeded charge, or not
+ * enough left on it.
+ */
+export type SandboxRefundOutcome = 'created' | 'duplicate' | 'not_refundable';
+
 /**
  * The fake provider's own records. Kept outside the provider object because the checkout page
  * (API process) and the webhook worker (another process) must see the same charges.
@@ -53,6 +69,9 @@ export interface SandboxCharge {
 export interface SandboxStore {
   create(charge: Omit<SandboxCharge, 'status'>): Promise<void>;
   find(txRef: string): Promise<SandboxCharge | null>;
+  /** Must check and record atomically: concurrent refunds may not exceed the charge. */
+  createRefund(refund: SandboxRefund): Promise<SandboxRefundOutcome>;
+  findRefund(refundId: string): Promise<SandboxRefund | null>;
 }
 
 export const SANDBOX_SIGNATURE_HEADER = 'birr-rail-sandbox-signature';
@@ -153,6 +172,40 @@ export class SandboxProvider implements PaymentProvider {
       currency: 'ETB',
       live: false,
     };
+  }
+
+  /** Refunds succeed at once, provided the charge succeeded and has enough left. */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    let outcome: SandboxRefundOutcome;
+    try {
+      outcome = await this.options.store.createRefund({
+        refundId: input.refundId,
+        txRef: input.txRef,
+        amountMinor: input.amountMinor,
+      });
+    } catch {
+      throw new ProviderUnavailableError(this.name, 'sandbox records unreachable');
+    }
+    if (outcome === 'not_refundable') {
+      return {
+        kind: 'rejected',
+        code: 'sandbox_not_refundable',
+        message: 'The charge did not succeed, or has less left than this refund.',
+      };
+    }
+    return { kind: 'succeeded', providerRef: `sbx_ref_${input.refundId}` };
+  }
+
+  async verifyRefund(refundId: string): Promise<VerifyRefundResult> {
+    let refund: SandboxRefund | null;
+    try {
+      refund = await this.options.store.findRefund(refundId);
+    } catch {
+      throw new ProviderUnavailableError(this.name, 'sandbox records unreachable');
+    }
+    return refund === null
+      ? { kind: 'not_found' }
+      : { kind: 'found', status: 'succeeded', amountMinor: refund.amountMinor };
   }
 
   parseWebhook(request: WebhookRequest): ParsedWebhook {

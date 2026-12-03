@@ -18,6 +18,7 @@ export interface Posting {
   key: string;
   description: string;
   paymentId?: string;
+  refundId?: string;
   lines: PostingLine[];
 }
 
@@ -55,6 +56,7 @@ export class LedgerService {
           accountId,
           amountMinor: line.amountMinor,
           paymentId: posting.paymentId ?? null,
+          refundId: posting.refundId ?? null,
           description: posting.description,
         },
       });
@@ -98,6 +100,32 @@ export function paymentCapturedPosting(payment: {
       {
         account: { type: 'merchant_payable', merchantId: payment.merchantId },
         amountMinor: -payment.amountMinor,
+      },
+    ],
+  };
+}
+
+/** The posting for a refund that succeeded: the exact reverse of the capture, for its amount. */
+export function refundSucceededPosting(refund: {
+  id: string;
+  paymentId: string;
+  merchantId: string;
+  amountMinor: bigint;
+  provider: string;
+}): Posting {
+  return {
+    key: `refund:${refund.id}:succeeded`,
+    description: 'Refund succeeded',
+    paymentId: refund.paymentId,
+    refundId: refund.id,
+    lines: [
+      {
+        account: { type: 'merchant_payable', merchantId: refund.merchantId },
+        amountMinor: refund.amountMinor,
+      },
+      {
+        account: { type: 'provider_clearing', provider: refund.provider },
+        amountMinor: -refund.amountMinor,
       },
     ],
   };

@@ -14,7 +14,10 @@ export {
   type ParsedWebhook,
   type PaymentProvider,
   ProviderUnavailableError,
+  type RefundInput,
+  type RefundResult,
   type VerifyPaymentResult,
+  type VerifyRefundResult,
   type WebhookRequest,
 } from './provider.js';
 export {
@@ -27,6 +30,8 @@ export {
   type SandboxChargeStatus,
   SandboxProvider,
   type SandboxProviderOptions,
+  type SandboxRefund,
+  type SandboxRefundOutcome,
   type SandboxStore,
   type SandboxWebhookEvent,
   signSandboxWebhook,

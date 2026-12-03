@@ -26,6 +26,26 @@ export type VerifyPaymentResult =
     }
   | { kind: 'not_found' };
 
+export interface RefundInput {
+  /** Our refund id, sent as the provider's reference for it, so a retried request cannot refund twice. */
+  refundId: string;
+  /** The payment's tx_ref: our payment id. */
+  txRef: string;
+  amountMinor: number;
+  reason: string | null;
+}
+
+export type RefundResult =
+  | { kind: 'succeeded'; providerRef: string | null }
+  /** Accepted, still being processed. verifyRefund() reports the outcome later. */
+  | { kind: 'pending'; providerRef: string | null }
+  /** A definite refusal: no money moved, so marking the refund failed is safe. */
+  | { kind: 'rejected'; code: string; message: string };
+
+export type VerifyRefundResult =
+  | { kind: 'found'; status: 'pending' | 'succeeded' | 'failed'; amountMinor: number }
+  | { kind: 'not_found' };
+
 /** An inbound webhook exactly as received. Signatures cover these bytes, not re-serialized JSON. */
 export interface WebhookRequest {
   /** As Node delivers them: names lower-cased, repeated headers as arrays. */
@@ -80,4 +100,8 @@ export interface PaymentProvider {
   verifyPayment(txRef: string): Promise<VerifyPaymentResult>;
   /** Checks the signature over the raw bytes, then extracts ids. Throws InvalidWebhookError. */
   parseWebhook(request: WebhookRequest): ParsedWebhook;
+  /** Returns money to the customer. Throws ProviderUnavailableError when the outcome is unknown. */
+  refund(input: RefundInput): Promise<RefundResult>;
+  /** Asks the provider about a refund by our refund id. */
+  verifyRefund(refundId: string): Promise<VerifyRefundResult>;
 }

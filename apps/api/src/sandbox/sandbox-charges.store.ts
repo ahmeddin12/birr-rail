@@ -1,4 +1,10 @@
-import { type SandboxCharge, type SandboxStore, isSandboxBehavior } from '@birr-rail/provider-kit';
+import {
+  type SandboxCharge,
+  type SandboxRefund,
+  type SandboxRefundOutcome,
+  type SandboxStore,
+  isSandboxBehavior,
+} from '@birr-rail/provider-kit';
 import { amountMinorFromDb } from '@birr-rail/shared';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -47,5 +53,48 @@ export class SandboxChargesStore implements SandboxStore {
       data: { status, updatedAt: new Date() },
     });
     return count === 1 ? this.find(txRef) : null;
+  }
+
+  /**
+   * The provider-side refund check. The charge's row lock makes concurrent refunds of one charge
+   * take turns, so together they can never exceed it, and a repeated refund id is seen as such.
+   */
+  createRefund(refund: SandboxRefund): Promise<SandboxRefundOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      const [charge] = await tx.$queryRaw<{ status: string; amount_minor: bigint }[]>`
+        SELECT status, amount_minor FROM sandbox_charges WHERE tx_ref = ${refund.txRef} FOR UPDATE`;
+      if ((await tx.sandboxRefund.findUnique({ where: { refundId: refund.refundId } })) !== null) {
+        return 'duplicate';
+      }
+      if (charge?.status !== 'succeeded') {
+        return 'not_refundable';
+      }
+      const { _sum } = await tx.sandboxRefund.aggregate({
+        where: { txRef: refund.txRef },
+        _sum: { amountMinor: true },
+      });
+      if ((_sum.amountMinor ?? 0n) + BigInt(refund.amountMinor) > charge.amount_minor) {
+        return 'not_refundable';
+      }
+      await tx.sandboxRefund.create({
+        data: {
+          refundId: refund.refundId,
+          txRef: refund.txRef,
+          amountMinor: BigInt(refund.amountMinor),
+        },
+      });
+      return 'created';
+    });
+  }
+
+  async findRefund(refundId: string): Promise<SandboxRefund | null> {
+    const row = await this.prisma.sandboxRefund.findUnique({ where: { refundId } });
+    return row === null
+      ? null
+      : {
+          refundId: row.refundId,
+          txRef: row.txRef,
+          amountMinor: amountMinorFromDb(row.amountMinor),
+        };
   }
 }

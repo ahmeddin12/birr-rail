@@ -346,3 +346,65 @@ describe('ChapaProvider.parseWebhook', () => {
     ).toMatchObject({ eventType: 'payout.success', txRef: null });
   });
 });
+
+describe('ChapaProvider.refund', () => {
+  const refundInput = { refundId: 'ref-7', txRef: TX_REF, amountMinor: 10_050, reason: 'damaged' };
+
+  it('asks Chapa to refund the amount in birr, with our refund id as its reference', async () => {
+    const { chapa, lastCall } = chapaWith(() => json(200, { status: 'success', data: {} }));
+
+    expect(await chapa.refund(refundInput)).toEqual({ kind: 'pending', providerRef: null });
+    const [url, init] = lastCall();
+    expect(url).toBe(`https://api.chapa.co/v1/refund/${TX_REF}`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({
+      amount: '100.50',
+      reference: 'ref-7',
+      reason: 'damaged',
+    });
+  });
+
+  it('is final only when Chapa says refunded', async () => {
+    const { chapa } = chapaWith(() => json(200, { data: { status: 'refunded' } }));
+    expect(await chapa.refund(refundInput)).toMatchObject({ kind: 'succeeded' });
+  });
+
+  it('treats a 4xx as a refusal and a 5xx or timeout as unknown', async () => {
+    expect(
+      await chapaWith(() => json(400, { message: 'Insufficient balance' })).chapa.refund(
+        refundInput,
+      ),
+    ).toEqual({ kind: 'rejected', code: 'chapa_http_400', message: 'Insufficient balance' });
+    await expect(chapaWith(() => json(502, {})).chapa.refund(refundInput)).rejects.toBeInstanceOf(
+      ProviderUnavailableError,
+    );
+  });
+
+  it.each([
+    ['initiated', 'pending'],
+    ['processing', 'pending'],
+    ['refunded', 'succeeded'],
+    ['reversed', 'failed'],
+  ])('verifyRefund maps %s to %s', async (chapaStatus, status) => {
+    const { chapa, lastCall } = chapaWith(() =>
+      json(200, { data: { status: chapaStatus, amount: '100.50' } }),
+    );
+    expect(await chapa.verifyRefund('ref-7')).toEqual({
+      kind: 'found',
+      status,
+      amountMinor: 10_050,
+    });
+    expect(lastCall()[0]).toBe('https://api.chapa.co/v1/refund/ref-7/verify');
+  });
+
+  it('verifyRefund: 404 is not found, an unknown status is an unknown answer', async () => {
+    expect(await chapaWith(() => json(404, {})).chapa.verifyRefund('ref-7')).toEqual({
+      kind: 'not_found',
+    });
+    await expect(
+      chapaWith(() => json(200, { data: { status: 'mystery', amount: '1' } })).chapa.verifyRefund(
+        'ref-7',
+      ),
+    ).rejects.toBeInstanceOf(ProviderUnavailableError);
+  });
+});

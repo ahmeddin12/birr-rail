@@ -12,6 +12,7 @@ import { MerchantsModule } from './merchants/merchants.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RefundsModule } from './refunds/refunds.module.js';
 import { SandboxModule } from './sandbox/sandbox.module.js';
 import { WebhooksModule } from './webhooks/webhooks.module.js';
 
@@ -27,6 +28,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     AuthModule,
     MerchantsModule,
     PaymentsModule,
+    RefundsModule,
     WebhooksModule,
     SandboxModule,
     OutboxModule,
