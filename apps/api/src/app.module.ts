@@ -8,6 +8,7 @@ import { ApiExceptionFilter } from './errors/api-exception.filter.js';
 import { HealthModule } from './health/health.module.js';
 import { buildPinoHttpOptions } from './logging/logger.options.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
+import { OutboxModule } from './outbox/outbox.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SandboxModule } from './sandbox/sandbox.module.js';
@@ -26,6 +27,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     PaymentsModule,
     WebhooksModule,
     SandboxModule,
+    OutboxModule,
     HealthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],

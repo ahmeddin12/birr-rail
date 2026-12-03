@@ -30,6 +30,9 @@ export default defineConfig({
       BIRRRAIL_PORT: '3000',
       BIRRRAIL_SANDBOX_CHECKOUT_URL: '',
       BIRRRAIL_SANDBOX_WEBHOOK_URL: '',
+      BIRRRAIL_WEBHOOK_SIGNING_KEY: 'e2e-only-webhook-signing-key-0123456789abcdef',
+      // SSRF protection on, unless a test turns it off explicitly.
+      BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: 'false',
       // Chapa stays off in e2e unless a test turns it on explicitly.
       BIRRRAIL_CHAPA_SECRET_KEY: '',
       BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',

@@ -32,6 +32,10 @@ const envSchema = z
     BIRRRAIL_SANDBOX_SLOW_MS: z.coerce.number().int().min(0).max(30_000).default(3_000),
     /** Signs the Sandbox's webhooks. Required: a default would be a secret everyone knows. */
     BIRRRAIL_SANDBOX_WEBHOOK_SECRET: z.string().min(32),
+    /** Master key from which each merchant's webhook signing secret is derived. Never logged. */
+    BIRRRAIL_WEBHOOK_SIGNING_KEY: z.string().min(32),
+    /** Development and tests only: allow private, loopback and plain-http webhook URLs. */
+    BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: z.stringbool().default(false),
     /** Chapa in test mode, optional. Without it, payments can use only the Sandbox. */
     BIRRRAIL_CHAPA_SECRET_KEY: optional(
       z
@@ -53,6 +57,10 @@ const envSchema = z
       message: 'set together with BIRRRAIL_CHAPA_SECRET_KEY: Chapa needs both or neither',
     },
   )
+  .refine((env) => !(env.NODE_ENV === 'production' && env.BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS), {
+    path: ['BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS'],
+    message: 'must not be enabled in production: it switches off SSRF protection',
+  })
   // Derived from the port rather than fixed to 3000: moving the API to another port must not
   // leave the Sandbox posting webhooks to whatever else listens on 3000.
   .transform((env) => ({

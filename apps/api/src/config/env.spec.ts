@@ -7,9 +7,11 @@ const CHAPA_TEST_KEY = 'CHASECK_TEST-abcdefghijklmnopqrstuvwxyz';
 const CHAPA_WEBHOOK_SECRET = 'dashboard-secret-hash-1234';
 
 /** The required settings; each test adds what it is about. */
+const SIGNING_KEY = 'webhook-signing-key-0123456789abcdef0123';
 const base = {
   BIRRRAIL_DATABASE_URL: DATABASE_URL,
   BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
+  BIRRRAIL_WEBHOOK_SIGNING_KEY: SIGNING_KEY,
 };
 
 describe('parseEnv', () => {
@@ -28,6 +30,8 @@ describe('parseEnv', () => {
       BIRRRAIL_SANDBOX_WEBHOOK_URL: 'http://localhost:3000/v1/webhooks/sandbox',
       BIRRRAIL_SANDBOX_SLOW_MS: 3_000,
       BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
+      BIRRRAIL_WEBHOOK_SIGNING_KEY: SIGNING_KEY,
+      BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: false,
     });
   });
 
@@ -107,6 +111,34 @@ describe('parseEnv', () => {
       expect(() =>
         parseEnv({ ...base, BIRRRAIL_SANDBOX_WEBHOOK_URL: 'file:///etc/passwd' }),
       ).toThrow(/BIRRRAIL_SANDBOX_WEBHOOK_URL/);
+    });
+  });
+
+  describe('outbound webhooks', () => {
+    it('require a signing key of at least 32 characters', () => {
+      expect(() => parseEnv({ ...base, BIRRRAIL_WEBHOOK_SIGNING_KEY: undefined })).toThrow(
+        /BIRRRAIL_WEBHOOK_SIGNING_KEY/,
+      );
+      expect(() => parseEnv({ ...base, BIRRRAIL_WEBHOOK_SIGNING_KEY: 'short' })).toThrow(
+        /BIRRRAIL_WEBHOOK_SIGNING_KEY/,
+      );
+    });
+
+    it('allow private targets in development when asked', () => {
+      expect(
+        parseEnv({ ...base, BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: 'true' })
+          .BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS,
+      ).toBe(true);
+    });
+
+    it('refuse to start in production with SSRF protection switched off', () => {
+      expect(() =>
+        parseEnv({
+          ...base,
+          NODE_ENV: 'production',
+          BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: 'true',
+        }),
+      ).toThrow(/BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS/);
     });
   });
 
