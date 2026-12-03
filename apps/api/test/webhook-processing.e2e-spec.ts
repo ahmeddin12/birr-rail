@@ -88,7 +88,11 @@ describe('Webhook processing', () => {
       where: { id: paymentId },
       select: {
         status: true,
-        events: { select: { fromStatus: true, toStatus: true, reason: true } },
+        // Ordered explicitly: without ORDER BY, Postgres may return rows in any order.
+        events: {
+          select: { fromStatus: true, toStatus: true, reason: true },
+          orderBy: { version: 'asc' },
+        },
       },
     });
     return { status: payment.status, events: payment.events };

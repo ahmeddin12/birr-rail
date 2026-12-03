@@ -39,7 +39,10 @@ describe('PaymentsService.transition against the real database', () => {
       select: {
         status: true,
         version: true,
-        events: { select: { fromStatus: true, toStatus: true, version: true } },
+        events: {
+          select: { fromStatus: true, toStatus: true, version: true },
+          orderBy: { version: 'asc' },
+        },
       },
     });
 
