@@ -33,6 +33,10 @@ const envSchema = z
      * the provider about it. Longer than any request that could still be working on it.
      */
     BIRRRAIL_STUCK_AFTER_SECONDS: z.coerce.number().int().min(60).max(86_400).default(300),
+    /** How long an Idempotency-Key is remembered. After that a retry counts as a new request. */
+    BIRRRAIL_IDEMPOTENCY_RETENTION_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+    /** How long processed provider webhooks, which can hold customer details, are kept. */
+    BIRRRAIL_WEBHOOK_RETENTION_DAYS: z.coerce.number().int().min(4).max(3_650).default(30),
     /** Delivery attempts per outbox event before it is marked dead (about 3.5 hours at the default). */
     BIRRRAIL_OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(12),
     /** Where customers open a sandbox checkout. Defaults to this API, on BIRRRAIL_PORT. */

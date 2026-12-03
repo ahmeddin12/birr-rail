@@ -8,7 +8,7 @@ Birr Rail is a payment orchestration layer: one API in front of Ethiopian paymen
 
 ## Status
 
-**Phase 3: inbound webhooks and Chapa adapter.** Merchants, API keys, payments with idempotent creation, and provider webhooks processed by a worker are built. The Chapa adapter is written against Chapa's test mode but not yet confirmed with a real test account. The outbox, ledger and reconciliation are not built yet. See [Roadmap](#roadmap).
+**Phase 5: ledger, refunds, jobs and reconciliation.** Built: merchants and API keys, idempotent payments, provider webhooks processed by a worker, signed outbound webhooks through a transactional outbox, a double-entry ledger enforced by the database, partial refunds, scheduled jobs (expiry, stuck payments, pending refunds, cleanup) and reconciliation against the provider. The Chapa adapter is written against Chapa's documentation and official SDKs but not yet confirmed with a real test account. Not built yet: the Console dashboard, the SDK and the demo shop. See [Roadmap](#roadmap).
 
 ## What it is meant to demonstrate
 
@@ -72,9 +72,9 @@ docs/               Decisions, architecture and runbook
 0. Setup: monorepo, CI, real-database test harness (done)
 1. Foundation: merchants, API keys, payment state machine, error format (done)
 2. Create payment, idempotency, Birr Rail Sandbox provider (done)
-3. Inbound webhooks and Chapa adapter, test mode (built; Chapa unconfirmed against a test account)
-4. Transactional outbox and outbound merchant webhooks
-5. Ledger, refunds, expiry, reconciliation
+3. Inbound webhooks and Chapa adapter, test mode (done; Chapa unconfirmed against a test account)
+4. Transactional outbox and outbound merchant webhooks (done)
+5. Ledger, refunds, expiry, reconciliation (done)
 6. Birr Rail Console dashboard
 7. SDK, OpenAPI docs, demo shop
 8. Hardening, load tests and sandbox deployment
