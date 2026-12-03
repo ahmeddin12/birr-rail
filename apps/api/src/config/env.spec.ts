@@ -76,6 +76,40 @@ describe('parseEnv', () => {
     expect(message).not.toContain('s3cret-pw');
   });
 
+  describe('Sandbox URLs', () => {
+    it('follow BIRRRAIL_PORT when not set, so the Sandbox never posts to another app', () => {
+      const env = parseEnv({ ...base, BIRRRAIL_PORT: '3004' });
+      expect(env.BIRRRAIL_SANDBOX_CHECKOUT_URL).toBe('http://localhost:3004/sandbox/checkout');
+      expect(env.BIRRRAIL_SANDBOX_WEBHOOK_URL).toBe('http://localhost:3004/v1/webhooks/sandbox');
+    });
+
+    it('treat empty values, as in NAME= in .env, as not set', () => {
+      const env = parseEnv({
+        ...base,
+        BIRRRAIL_PORT: '3004',
+        BIRRRAIL_SANDBOX_CHECKOUT_URL: '',
+        BIRRRAIL_SANDBOX_WEBHOOK_URL: '',
+      });
+      expect(env.BIRRRAIL_SANDBOX_WEBHOOK_URL).toBe('http://localhost:3004/v1/webhooks/sandbox');
+    });
+
+    it('use explicit values as given, e.g. behind a proxy', () => {
+      const env = parseEnv({
+        ...base,
+        BIRRRAIL_SANDBOX_CHECKOUT_URL: 'https://sandbox.example/checkout',
+        BIRRRAIL_SANDBOX_WEBHOOK_URL: 'http://api.internal:8080/v1/webhooks/sandbox',
+      });
+      expect(env.BIRRRAIL_SANDBOX_CHECKOUT_URL).toBe('https://sandbox.example/checkout');
+      expect(env.BIRRRAIL_SANDBOX_WEBHOOK_URL).toBe('http://api.internal:8080/v1/webhooks/sandbox');
+    });
+
+    it('refuse a URL that is not http(s)', () => {
+      expect(() =>
+        parseEnv({ ...base, BIRRRAIL_SANDBOX_WEBHOOK_URL: 'file:///etc/passwd' }),
+      ).toThrow(/BIRRRAIL_SANDBOX_WEBHOOK_URL/);
+    });
+  });
+
   it('requires the sandbox webhook secret, at least 32 characters long', () => {
     expect(() => parseEnv({ BIRRRAIL_DATABASE_URL: DATABASE_URL })).toThrow(
       /BIRRRAIL_SANDBOX_WEBHOOK_SECRET/,

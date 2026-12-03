@@ -26,6 +26,10 @@ export default defineConfig({
       BIRRRAIL_DATABASE_URL: resolveTestDatabaseUrl(process.env),
       // A fixed test-only value, so tests can sign Sandbox webhooks. Never used outside tests.
       BIRRRAIL_SANDBOX_WEBHOOK_SECRET: 'e2e-only-sandbox-webhook-secret-0123456789',
+      // Fixed here so a dev .env (another port, own Sandbox URLs) cannot change what tests see.
+      BIRRRAIL_PORT: '3000',
+      BIRRRAIL_SANDBOX_CHECKOUT_URL: '',
+      BIRRRAIL_SANDBOX_WEBHOOK_URL: '',
       // Chapa stays off in e2e unless a test turns it on explicitly.
       BIRRRAIL_CHAPA_SECRET_KEY: '',
       BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',

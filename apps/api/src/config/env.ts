@@ -25,13 +25,10 @@ const envSchema = z
     BIRRRAIL_WORKER_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
     /** Attempts per webhook event before it is marked dead for a person to look at. */
     BIRRRAIL_WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(10),
-    BIRRRAIL_SANDBOX_CHECKOUT_URL: z
-      .url({ protocol: /^https?$/ })
-      .default('http://localhost:3000/sandbox/checkout'),
-    /** Where the Sandbox posts its webhooks: this API's own endpoint. */
-    BIRRRAIL_SANDBOX_WEBHOOK_URL: z
-      .url({ protocol: /^https?$/ })
-      .default('http://localhost:3000/v1/webhooks/sandbox'),
+    /** Where customers open a sandbox checkout. Defaults to this API, on BIRRRAIL_PORT. */
+    BIRRRAIL_SANDBOX_CHECKOUT_URL: optional(z.url({ protocol: /^https?$/ })),
+    /** Where the Sandbox posts its webhooks. Defaults to this API, on BIRRRAIL_PORT. */
+    BIRRRAIL_SANDBOX_WEBHOOK_URL: optional(z.url({ protocol: /^https?$/ })),
     BIRRRAIL_SANDBOX_SLOW_MS: z.coerce.number().int().min(0).max(30_000).default(3_000),
     /** Signs the Sandbox's webhooks. Required: a default would be a secret everyone knows. */
     BIRRRAIL_SANDBOX_WEBHOOK_SECRET: z.string().min(32),
@@ -55,7 +52,17 @@ const envSchema = z
       path: ['BIRRRAIL_CHAPA_WEBHOOK_SECRET'],
       message: 'set together with BIRRRAIL_CHAPA_SECRET_KEY: Chapa needs both or neither',
     },
-  );
+  )
+  // Derived from the port rather than fixed to 3000: moving the API to another port must not
+  // leave the Sandbox posting webhooks to whatever else listens on 3000.
+  .transform((env) => ({
+    ...env,
+    BIRRRAIL_SANDBOX_CHECKOUT_URL:
+      env.BIRRRAIL_SANDBOX_CHECKOUT_URL ?? `http://localhost:${env.BIRRRAIL_PORT}/sandbox/checkout`,
+    BIRRRAIL_SANDBOX_WEBHOOK_URL:
+      env.BIRRRAIL_SANDBOX_WEBHOOK_URL ??
+      `http://localhost:${env.BIRRRAIL_PORT}/v1/webhooks/sandbox`,
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 
