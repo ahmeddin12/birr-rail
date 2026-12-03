@@ -10,6 +10,9 @@ import { canTransition } from './payment-state.js';
 
 export type TransitionResult =
   | { outcome: 'applied'; from: PaymentStatus; to: PaymentStatus; version: number }
+  /** Already in the requested status: a repeat, e.g. a redelivered webhook. Not an error. */
+  | { outcome: 'unchanged'; current: PaymentStatus }
+  /** The move is not allowed from the current status. Logged, never applied. */
   | { outcome: 'ignored'; current: PaymentStatus }
   | { outcome: 'not_found' };
 
@@ -127,6 +130,9 @@ export class PaymentsService {
       return { outcome: 'not_found' };
     }
 
+    if (current.status === to) {
+      return { outcome: 'unchanged', current: current.status };
+    }
     if (!canTransition(current.status, to)) {
       this.logger.warn(
         { paymentId, from: current.status, to, reason },

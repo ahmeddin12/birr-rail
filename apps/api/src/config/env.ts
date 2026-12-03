@@ -19,6 +19,12 @@ const envSchema = z
     BIRRRAIL_PAYMENT_TTL_MINUTES: z.coerce.number().int().min(1).max(1_440).default(30),
     /** How long a request may hold an Idempotency-Key. Must exceed the slowest provider call. */
     BIRRRAIL_IDEMPOTENCY_LEASE_SECONDS: z.coerce.number().int().min(5).max(3_600).default(60),
+    /** How long a worker holds a claimed webhook event. Must exceed the slowest provider call. */
+    BIRRRAIL_WORKER_LEASE_SECONDS: z.coerce.number().int().min(5).max(3_600).default(60),
+    /** How long an idle worker waits before looking for new events again. */
+    BIRRRAIL_WORKER_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
+    /** Attempts per webhook event before it is marked dead for a person to look at. */
+    BIRRRAIL_WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(10),
     BIRRRAIL_SANDBOX_CHECKOUT_URL: z
       .url({ protocol: /^https?$/ })
       .default('http://localhost:3000/sandbox/checkout'),

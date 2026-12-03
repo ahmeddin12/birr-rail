@@ -28,8 +28,9 @@ export function insertPayment(
   app: INestApplication,
   merchantId: string,
   status: PaymentStatus = 'created',
+  provider = 'mock',
 ): Promise<Payment> {
   return app.get(PrismaService).payment.create({
-    data: { merchantId, amountMinor: 45_050n, status, provider: 'mock' },
+    data: { merchantId, amountMinor: 45_050n, status, provider },
   });
 }

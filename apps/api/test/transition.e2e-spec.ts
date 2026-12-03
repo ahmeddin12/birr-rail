@@ -20,7 +20,10 @@ const ALLOWED = new Set([
 const STATUSES = Object.values(PaymentStatus);
 const ALL_PAIRS = STATUSES.flatMap((from) => STATUSES.map((to) => [from, to] as const));
 const ALLOWED_PAIRS = ALL_PAIRS.filter(([from, to]) => ALLOWED.has(`${from}->${to}`));
-const REFUSED_PAIRS = ALL_PAIRS.filter(([from, to]) => !ALLOWED.has(`${from}->${to}`));
+const SAME_STATUS_PAIRS = ALL_PAIRS.filter(([from, to]) => from === to);
+const REFUSED_PAIRS = ALL_PAIRS.filter(
+  ([from, to]) => from !== to && !ALLOWED.has(`${from}->${to}`),
+);
 
 type Applied = Extract<TransitionResult, { outcome: 'applied' }>;
 
@@ -54,8 +57,10 @@ describe('PaymentsService.transition against the real database', () => {
     vi.restoreAllMocks();
   });
 
-  it('covers all 36 status pairs: 6 allowed, 30 refused', () => {
-    expect([ALLOWED_PAIRS.length, REFUSED_PAIRS.length]).toEqual([6, 30]);
+  it('covers all 36 status pairs: 6 allowed, 6 repeats, 24 refused', () => {
+    expect([ALLOWED_PAIRS.length, SAME_STATUS_PAIRS.length, REFUSED_PAIRS.length]).toEqual([
+      6, 6, 24,
+    ]);
   });
 
   it.each(ALLOWED_PAIRS)('applies %s -> %s and records one event', async (from, to) => {
@@ -79,6 +84,20 @@ describe('PaymentsService.transition against the real database', () => {
     expect(result).toEqual({ outcome: 'ignored', current: from });
     expect(await stored(payment.id)).toEqual({ status: from, version: 0, events: [] });
   });
+
+  it.each(SAME_STATUS_PAIRS)(
+    'reports %s -> %s as unchanged, changes nothing and logs no warning',
+    async (from, to) => {
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      const payment = await insertPayment(app, merchantId, from);
+
+      const result = await payments.transition(payment.id, to, 'test');
+
+      expect(result).toEqual({ outcome: 'unchanged', current: from });
+      expect(await stored(payment.id)).toEqual({ status: from, version: 0, events: [] });
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 
   it('logs every ignored change with the payment and both statuses', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn');
@@ -114,7 +133,12 @@ describe('PaymentsService.transition against the real database', () => {
 
       const applied = results.filter((result): result is Applied => result.outcome === 'applied');
       expect(applied).toHaveLength(1);
-      expect(results.filter((result) => result.outcome === 'ignored')).toHaveLength(9);
+      // The losers that asked for the winner's status are repeats; the rest are illegal moves.
+      const sameAsWinner = targets.filter((to) => to === applied[0]?.to).length - 1;
+      expect(results.filter((result) => result.outcome === 'unchanged')).toHaveLength(sameAsWinner);
+      expect(results.filter((result) => result.outcome === 'ignored')).toHaveLength(
+        9 - sameAsWinner,
+      );
       const after = await stored(payment.id);
       expect(after.status).toBe(applied[0]?.to);
       expect(after.version).toBe(1);
