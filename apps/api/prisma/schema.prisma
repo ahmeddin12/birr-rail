@@ -13,16 +13,17 @@ datasource db {
 }
 
 model Merchant {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name            String
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  apiKeys         ApiKey[]
-  payments        Payment[]
-  idempotencyKeys IdempotencyKey[]
-  webhookEndpoint WebhookEndpoint?
-  outboxEvents    OutboxEvent[]
-  ledgerAccounts  LedgerAccount[]
-  refunds         Refund[]
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                String
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  apiKeys             ApiKey[]
+  payments            Payment[]
+  idempotencyKeys     IdempotencyKey[]
+  webhookEndpoint     WebhookEndpoint?
+  outboxEvents        OutboxEvent[]
+  ledgerAccounts      LedgerAccount[]
+  refunds             Refund[]
+  reconciliationItems ReconciliationItem[]
 
   @@map("merchants")
 }
@@ -55,28 +56,29 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  merchantId        String         @map("merchant_id") @db.Uuid
-  merchant          Merchant       @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId          String               @map("merchant_id") @db.Uuid
+  merchant            Merchant             @relation(fields: [merchantId], references: [id], onDelete: Restrict)
   /// Integer santim. The migration adds CHECK (amount_minor > 0).
-  amountMinor       BigInt         @map("amount_minor")
-  status            PaymentStatus  @default(created)
-  provider          String
+  amountMinor         BigInt               @map("amount_minor")
+  status              PaymentStatus        @default(created)
+  provider            String
   /// The provider's own transaction reference. Our id is sent to the provider as its tx_ref.
-  providerRef       String?        @map("provider_ref")
-  merchantReference String?        @map("merchant_reference")
-  checkoutUrl       String?        @map("checkout_url")
-  returnUrl         String?        @map("return_url")
-  metadata          Json           @default("{}")
+  providerRef         String?              @map("provider_ref")
+  merchantReference   String?              @map("merchant_reference")
+  checkoutUrl         String?              @map("checkout_url")
+  returnUrl           String?              @map("return_url")
+  metadata            Json                 @default("{}")
   /// Incremented by every applied transition.
-  version           Int            @default(0)
-  expiresAt         DateTime?      @map("expires_at") @db.Timestamptz(6)
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
-  events            PaymentEvent[]
-  outboxEvents      OutboxEvent[]
-  ledgerEntries     LedgerEntry[]
-  refunds           Refund[]
+  version             Int                  @default(0)
+  expiresAt           DateTime?            @map("expires_at") @db.Timestamptz(6)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  events              PaymentEvent[]
+  outboxEvents        OutboxEvent[]
+  ledgerEntries       LedgerEntry[]
+  refunds             Refund[]
+  reconciliationItems ReconciliationItem[]
 
   @@unique([provider, providerRef])
   @@index([merchantId])
@@ -387,4 +389,69 @@ model JobLease {
   lastResult     String?   @map("last_result")
 
   @@map("job_leases")
+}
+
+enum ReconciliationRunStatus {
+  running
+  completed
+  /// Stopped part way, e.g. the provider's transaction list was unavailable. Items so far stay.
+  failed
+
+  @@map("reconciliation_run_status")
+}
+
+/// One comparison of our payments with one provider's records, for a window of time.
+model ReconciliationRun {
+  id                   String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider             String
+  windowStart          DateTime                @map("window_start") @db.Timestamptz(3)
+  windowEnd            DateTime                @map("window_end") @db.Timestamptz(3)
+  status               ReconciliationRunStatus @default(running)
+  /// Millisecond precision on purpose: it is the paging cursor, and JavaScript dates carry
+  /// milliseconds only. A microsecond value could not be compared exactly, so pages would skip.
+  startedAt            DateTime                @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt           DateTime?               @map("finished_at") @db.Timestamptz(3)
+  paymentsChecked      Int                     @default(0) @map("payments_checked")
+  /// Payments the provider could not answer for in this run: not compared, not flagged.
+  unverified           Int                     @default(0)
+  providerTransactions Int                     @default(0) @map("provider_transactions")
+  /// Provider transactions without our payment id, which cannot be matched.
+  unmatchable          Int                     @default(0)
+  error                String?
+  items                ReconciliationItem[]
+
+  @@index([startedAt(sort: Desc), id(sort: Desc)])
+  @@map("reconciliation_runs")
+}
+
+enum ReconciliationResolution {
+  auto_fixed
+  flagged
+
+  @@map("reconciliation_resolution")
+}
+
+/// One difference a run found. Flagged items are for a person; auto_fixed ones are a record.
+model ReconciliationItem {
+  id                  String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId               String                   @map("run_id") @db.Uuid
+  run                 ReconciliationRun        @relation(fields: [runId], references: [id], onDelete: Restrict)
+  paymentId           String?                  @map("payment_id") @db.Uuid
+  payment             Payment?                 @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// Null for a transaction only the provider knows: it belongs to no merchant we can tell.
+  merchantId          String?                  @map("merchant_id") @db.Uuid
+  merchant            Merchant?                @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  /// One of RECONCILIATION_KINDS (src/reconciliation/classify.ts).
+  kind                String
+  resolution          ReconciliationResolution
+  localStatus         PaymentStatus?           @map("local_status")
+  providerStatus      String?                  @map("provider_status")
+  localAmountMinor    BigInt?                  @map("local_amount_minor")
+  providerAmountMinor BigInt?                  @map("provider_amount_minor")
+  providerTxRef       String?                  @map("provider_tx_ref")
+  /// Millisecond precision: the paging cursor for a run's items.
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([runId, merchantId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("reconciliation_items")
 }

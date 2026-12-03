@@ -7,9 +7,11 @@ import {
   InvalidWebhookError,
   type ParsedWebhook,
   type PaymentProvider,
+  type ProviderTransaction,
   ProviderUnavailableError,
   type RefundInput,
   type RefundResult,
+  type TransactionWindow,
   type VerifyPaymentResult,
   type VerifyRefundResult,
   type WebhookRequest,
@@ -72,6 +74,8 @@ export interface SandboxStore {
   /** Must check and record atomically: concurrent refunds may not exceed the charge. */
   createRefund(refund: SandboxRefund): Promise<SandboxRefundOutcome>;
   findRefund(refundId: string): Promise<SandboxRefund | null>;
+  /** Charges created in the window: from inclusive, to exclusive. */
+  listCharges(from: Date, to: Date): Promise<SandboxCharge[]>;
 }
 
 export const SANDBOX_SIGNATURE_HEADER = 'birr-rail-sandbox-signature';
@@ -206,6 +210,22 @@ export class SandboxProvider implements PaymentProvider {
     return refund === null
       ? { kind: 'not_found' }
       : { kind: 'found', status: 'succeeded', amountMinor: refund.amountMinor };
+  }
+
+  async listTransactions(window: TransactionWindow): Promise<ProviderTransaction[]> {
+    let charges: SandboxCharge[];
+    try {
+      charges = await this.options.store.listCharges(window.from, window.to);
+    } catch {
+      throw new ProviderUnavailableError(this.name, 'sandbox records unreachable');
+    }
+    return charges.map((charge) => ({
+      txRef: charge.txRef,
+      providerRef: null,
+      status: charge.status,
+      amountMinor: charge.amountMinor,
+      currency: 'ETB',
+    }));
   }
 
   parseWebhook(request: WebhookRequest): ParsedWebhook {

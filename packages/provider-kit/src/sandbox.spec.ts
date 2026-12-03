@@ -51,6 +51,14 @@ class MemoryStore implements SandboxStore {
     if (this.failing) return Promise.reject(new Error('connection refused'));
     return Promise.resolve(this.refunds.get(refundId) ?? null);
   }
+
+  /** In memory every charge counts as created now. */
+  listCharges(from: Date, to: Date): Promise<SandboxCharge[]> {
+    if (this.failing) return Promise.reject(new Error('connection refused'));
+    const now = Date.now();
+    const inWindow = now >= from.getTime() && now < to.getTime();
+    return Promise.resolve(inWindow ? [...this.charges.values()] : []);
+  }
 }
 
 function sandboxWith(store = new MemoryStore()) {
@@ -319,5 +327,27 @@ describe('SandboxProvider.refund', () => {
     const { sandbox } = sandboxWith(store);
     await expect(sandbox.refund(refundOf(1_000))).rejects.toBeInstanceOf(ProviderUnavailableError);
     await expect(sandbox.verifyRefund('refund-1')).rejects.toBeInstanceOf(ProviderUnavailableError);
+  });
+});
+
+describe('SandboxProvider.listTransactions', () => {
+  const window = () => ({ from: new Date(Date.now() - 60_000), to: new Date(Date.now() + 60_000) });
+
+  it('lists its charges with our payment id as tx_ref', async () => {
+    const { sandbox } = sandboxWith();
+    await sandbox.createPayment(input());
+
+    expect(await sandbox.listTransactions(window())).toEqual([
+      { txRef: TX_REF, providerRef: null, status: 'pending', amountMinor: 45_050, currency: 'ETB' },
+    ]);
+  });
+
+  it('reports an unknown answer when its records are unreachable', async () => {
+    const store = new MemoryStore();
+    store.failing = true;
+    const { sandbox } = sandboxWith(store);
+    await expect(sandbox.listTransactions(window())).rejects.toBeInstanceOf(
+      ProviderUnavailableError,
+    );
   });
 });

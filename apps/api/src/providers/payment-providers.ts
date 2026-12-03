@@ -32,6 +32,11 @@ export class PaymentProviders {
     this.byName = new Map(providers.map((provider) => [provider.name, provider]));
   }
 
+  /** The providers enabled on this deployment. */
+  names(): string[] {
+    return [...this.byName.keys()];
+  }
+
   /** Undefined for a provider that is unknown or not configured on this deployment. */
   find(name: string): PaymentProvider | undefined {
     return this.byName.get(name);

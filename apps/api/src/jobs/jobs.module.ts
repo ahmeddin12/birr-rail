@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { ProvidersModule } from '../providers/providers.module.js';
+import { ReconcileJob } from '../reconciliation/reconcile.job.js';
+import { ReconciliationModule } from '../reconciliation/reconciliation.module.js';
 import { RefundsModule } from '../refunds/refunds.module.js';
 import { ExpirePaymentsJob } from './expire-payments.job.js';
 import { JobScheduler, SCHEDULED_JOBS } from './job-scheduler.js';
@@ -9,14 +11,14 @@ import { SettlePendingRefundsJob } from './settle-pending-refunds.job.js';
 
 /** Scheduled jobs. Registered in every process; only the worker process starts the scheduler. */
 @Module({
-  imports: [PaymentsModule, ProvidersModule, RefundsModule],
+  imports: [PaymentsModule, ProvidersModule, RefundsModule, ReconciliationModule],
   providers: [
     ExpirePaymentsJob,
     ResolveStuckPaymentsJob,
     SettlePendingRefundsJob,
     {
       provide: SCHEDULED_JOBS,
-      inject: [ExpirePaymentsJob, ResolveStuckPaymentsJob, SettlePendingRefundsJob],
+      inject: [ExpirePaymentsJob, ResolveStuckPaymentsJob, SettlePendingRefundsJob, ReconcileJob],
       useFactory: (...jobs: unknown[]) => jobs,
     },
     JobScheduler,

@@ -6,9 +6,11 @@ import {
   InvalidWebhookError,
   type ParsedWebhook,
   type PaymentProvider,
+  type ProviderTransaction,
   ProviderUnavailableError,
   type RefundInput,
   type RefundResult,
+  type TransactionWindow,
   type VerifyPaymentResult,
   type VerifyRefundResult,
   type WebhookRequest,
@@ -87,6 +89,31 @@ const REFUND_STATUSES = new Map<string, 'pending' | 'succeeded' | 'failed'>([
   ['reversed', 'failed'],
   ['failed', 'failed'],
 ]);
+
+// Transaction list: shape taken from Chapa's official Go SDK (chapa-go data.go), as the docs
+// page does not show it. Its Transaction has ref_id but no tx_ref, so items may not be
+// matchable to our payments; tx_ref is read when present. Unconfirmed against a test account.
+const listedTransaction = z.object({
+  status: z.string(),
+  ref_id: z.string().optional(),
+  tx_ref: z.string().optional(),
+  amount: z.union([z.string(), z.number()]),
+  currency: z.string(),
+});
+
+const transactionsResponse = z.object({
+  data: z.object({
+    // Items are checked one by one, so one odd item does not discard the whole page.
+    transactions: z.array(z.unknown()),
+    pagination: z.object({ next_page_url: z.string().nullable().optional() }).optional(),
+  }),
+});
+
+/** A cap on pages followed, so a provider bug cannot keep a reconciliation run going forever. */
+const MAX_LIST_PAGES = 100;
+
+/** Chapa's date filter format: YYYY-MM-DDTHH:mm:ss in UTC. */
+const chapaTime = (date: Date) => date.toISOString().slice(0, 19);
 
 /** Chapa in test mode. Talks to Chapa's real API; refuses to be built with a live key. */
 export class ChapaProvider implements PaymentProvider {
@@ -233,6 +260,48 @@ export class ChapaProvider implements PaymentProvider {
     return { kind: 'found', status: mapped, amountMinor };
   }
 
+  async listTransactions(window: TransactionWindow): Promise<ProviderTransaction[]> {
+    const query = new URLSearchParams({
+      from_date: chapaTime(window.from),
+      to_date: chapaTime(window.to),
+    });
+    let path: string | null = `/transactions?${query.toString()}`;
+    const transactions: ProviderTransaction[] = [];
+    for (let page = 0; path !== null; page += 1) {
+      if (page === MAX_LIST_PAGES) {
+        throw new ProviderUnavailableError(this.name, 'transaction list has too many pages');
+      }
+      const { status, body } = await this.call('GET', path);
+      if (!isSuccess(status)) {
+        throw new ProviderUnavailableError(this.name, `transactions returned HTTP ${status}`);
+      }
+      const parsed = transactionsResponse.safeParse(body);
+      if (!parsed.success) {
+        throw new ProviderUnavailableError(this.name, 'unrecognized transactions response');
+      }
+      for (const item of parsed.data.data.transactions) {
+        const transaction = toTransaction(item);
+        if (transaction !== null) transactions.push(transaction);
+      }
+      path = this.nextPath(parsed.data.data.pagination?.next_page_url);
+    }
+    return transactions;
+  }
+
+  /**
+   * The next page's path, if any. The URL comes from Chapa's response, so it is only followed
+   * on Chapa's own API: our secret key goes with every request.
+   */
+  private nextPath(nextPageUrl: string | null | undefined): string | null {
+    if (nextPageUrl === null || nextPageUrl === undefined || nextPageUrl === '') {
+      return null;
+    }
+    if (!nextPageUrl.startsWith(`${this.baseUrl}/`)) {
+      throw new ProviderUnavailableError(this.name, 'next page is outside the Chapa API');
+    }
+    return nextPageUrl.slice(this.baseUrl.length);
+  }
+
   /**
    * Accepts only x-chapa-signature, the one header bound to the body. Chapa also sends
    * Chapa-Signature, but that is HMAC(secret, secret): the same value on every webhook, so anyone
@@ -313,4 +382,25 @@ function describe(error: unknown): string {
     return error.name === 'TimeoutError' ? 'request timed out' : `${error.name}: ${error.message}`;
   }
   return 'unknown error';
+}
+
+/** A listed transaction in normalized form, or null for one that cannot be read. */
+function toTransaction(item: unknown): ProviderTransaction | null {
+  const parsed = listedTransaction.safeParse(item);
+  if (!parsed.success) return null;
+  const status = STATUSES.get(parsed.data.status);
+  if (status === undefined) return null;
+  let amountMinor: number;
+  try {
+    amountMinor = birrToSantim(parsed.data.amount);
+  } catch {
+    return null;
+  }
+  return {
+    txRef: parsed.data.tx_ref ?? null,
+    providerRef: parsed.data.ref_id ?? null,
+    status,
+    amountMinor,
+    currency: parsed.data.currency,
+  };
 }

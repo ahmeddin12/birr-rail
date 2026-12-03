@@ -46,6 +46,22 @@ export type VerifyRefundResult =
   | { kind: 'found'; status: 'pending' | 'succeeded' | 'failed'; amountMinor: number }
   | { kind: 'not_found' };
 
+/** One transaction as the provider lists it, for reconciliation. */
+export interface ProviderTransaction {
+  /** Our payment id, if the provider's list includes it. Without it, the item cannot be matched. */
+  txRef: string | null;
+  /** The provider's own reference. */
+  providerRef: string | null;
+  status: 'pending' | 'succeeded' | 'failed';
+  amountMinor: number;
+  currency: string;
+}
+
+export interface TransactionWindow {
+  from: Date;
+  to: Date;
+}
+
 /** An inbound webhook exactly as received. Signatures cover these bytes, not re-serialized JSON. */
 export interface WebhookRequest {
   /** As Node delivers them: names lower-cased, repeated headers as arrays. */
@@ -104,4 +120,9 @@ export interface PaymentProvider {
   refund(input: RefundInput): Promise<RefundResult>;
   /** Asks the provider about a refund by our refund id. */
   verifyRefund(refundId: string): Promise<VerifyRefundResult>;
+  /**
+   * Every transaction the provider has in the window, all pages. Throws
+   * ProviderUnavailableError when it cannot give the full list.
+   */
+  listTransactions(window: TransactionWindow): Promise<ProviderTransaction[]>;
 }

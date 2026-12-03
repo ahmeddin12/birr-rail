@@ -87,6 +87,26 @@ export class SandboxChargesStore implements SandboxStore {
     });
   }
 
+  async listCharges(from: Date, to: Date): Promise<SandboxCharge[]> {
+    const rows = await this.prisma.sandboxCharge.findMany({
+      where: { createdAt: { gte: from, lt: to } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.flatMap((row) =>
+      isSandboxBehavior(row.behavior)
+        ? [
+            {
+              txRef: row.txRef,
+              amountMinor: amountMinorFromDb(row.amountMinor),
+              status: row.status,
+              behavior: row.behavior,
+              returnUrl: row.returnUrl,
+            },
+          ]
+        : [],
+    );
+  }
+
   async findRefund(refundId: string): Promise<SandboxRefund | null> {
     const row = await this.prisma.sandboxRefund.findUnique({ where: { refundId } });
     return row === null
