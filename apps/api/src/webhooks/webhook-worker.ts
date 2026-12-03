@@ -1,6 +1,6 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
+import { PollingLoop } from '../queue/polling-loop.js';
 import { WebhookProcessor } from './webhook-processor.service.js';
 import { type ClaimedEvent, WebhookQueueService, describeError } from './webhook-queue.service.js';
 
@@ -13,14 +13,15 @@ const BATCH_SIZE = 10;
 @Injectable()
 export class WebhookWorker implements OnApplicationShutdown {
   private readonly logger = new Logger(WebhookWorker.name);
-  private loop: Promise<void> | null = null;
-  private stopping = new AbortController();
+  private readonly loop: PollingLoop;
 
   constructor(
     private readonly queue: WebhookQueueService,
     private readonly processor: WebhookProcessor,
-    @Inject(ENV) private readonly env: Env,
-  ) {}
+    @Inject(ENV) env: Env,
+  ) {
+    this.loop = new PollingLoop(() => this.runOnce(), env.BIRRRAIL_WORKER_POLL_MS, this.logger);
+  }
 
   /** Claims one batch and processes it. Returns how many events were claimed. */
   async runOnce(batchSize = BATCH_SIZE): Promise<number> {
@@ -32,34 +33,16 @@ export class WebhookWorker implements OnApplicationShutdown {
 
   /** Polls until stop(). Waits only when the queue was empty. */
   start(): void {
-    if (this.loop !== null) return;
-    this.stopping = new AbortController();
-    this.loop = this.poll(this.stopping.signal);
+    this.loop.start();
   }
 
   /** Lets the batch in progress finish, then returns. Unfinished events wait for their lease. */
-  async stop(): Promise<void> {
-    this.stopping.abort();
-    await this.loop;
-    this.loop = null;
+  stop(): Promise<void> {
+    return this.loop.stop();
   }
 
   onApplicationShutdown(): Promise<void> {
     return this.stop();
-  }
-
-  private async poll(signal: AbortSignal): Promise<void> {
-    while (!signal.aborted) {
-      let claimed = 0;
-      try {
-        claimed = await this.runOnce();
-      } catch (error) {
-        this.logger.error({ error: describeError(error) }, 'Webhook worker could not claim events');
-      }
-      if (claimed === 0) {
-        await sleep(this.env.BIRRRAIL_WORKER_POLL_MS, undefined, { signal }).catch(() => undefined);
-      }
-    }
   }
 
   private async handle(event: ClaimedEvent): Promise<void> {
