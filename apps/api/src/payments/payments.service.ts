@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
 import type { Payment, Prisma } from '../generated/prisma/client.js';
 import type { PaymentStatus } from '../generated/prisma/enums.js';
+import { LedgerService, paymentCapturedPosting } from '../ledger/ledger.service.js';
 import { paymentStatusEvent } from '../outbox/outbox-event.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
@@ -33,6 +34,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly providers: PaymentProviders,
+    private readonly ledger: LedgerService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -107,12 +109,12 @@ export class PaymentsService {
   }
 
   /**
-   * transition() inside a transaction the caller controls, so related writes (ledger rows later)
-   * commit or roll back together with the status change.
+   * transition() inside a transaction the caller controls, so related writes commit or roll back
+   * together with the status change.
    *
    * Locks the row so concurrent callers queue up, checks the move is allowed, updates status,
-   * version and any provider data in `changes`, appends the history row and the merchant's outbox
-   * event. Never call a provider while the transaction is open.
+   * version and any provider data in `changes`, appends the history row, the merchant's outbox
+   * event and, for a success, the ledger posting. Never call a provider while it is open.
    */
   async transitionWithin(
     tx: Prisma.TransactionClient,
@@ -154,6 +156,10 @@ export class PaymentsService {
     // The merchant's notification commits or rolls back with the change it announces: no change
     // goes unannounced, and no announcement describes a change that never happened.
     await tx.outboxEvent.create({ data: paymentStatusEvent(payment) });
+    if (to === 'succeeded') {
+      // Exactly once per payment: this transition applies once, and the posting key is unique.
+      await this.ledger.post(tx, paymentCapturedPosting(payment));
+    }
     return { outcome: 'applied', from: current.status, to, version };
   }
 }

@@ -21,6 +21,7 @@ model Merchant {
   idempotencyKeys IdempotencyKey[]
   webhookEndpoint WebhookEndpoint?
   outboxEvents    OutboxEvent[]
+  ledgerAccounts  LedgerAccount[]
 
   @@map("merchants")
 }
@@ -73,6 +74,7 @@ model Payment {
   updatedAt         DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
   events            PaymentEvent[]
   outboxEvents      OutboxEvent[]
+  ledgerEntries     LedgerEntry[]
 
   @@unique([provider, providerRef])
   @@index([merchantId])
@@ -268,4 +270,58 @@ model WebhookDelivery {
 
   @@index([outboxEventId])
   @@map("webhook_deliveries")
+}
+
+enum LedgerAccountType {
+  /// Money customers paid that the provider holds and has not passed on. An asset.
+  provider_clearing
+  /// What Birr Rail owes a merchant. A liability.
+  merchant_payable
+
+  @@map("ledger_account_type")
+}
+
+/// One account per provider (clearing) and per merchant (payable), in ETB.
+model LedgerAccount {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// e.g. "merchant_payable:<merchant id>:ETB" or "provider_clearing:sandbox:ETB". Unique, so
+  /// concurrent first postings create each account once.
+  code       String            @unique
+  type       LedgerAccountType
+  /// Set for merchant_payable, null for provider_clearing; the migration CHECKs which.
+  merchantId String?           @map("merchant_id") @db.Uuid
+  merchant   Merchant?         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  /// Set for provider_clearing, null for merchant_payable.
+  provider   String?
+  currency   String            @default("ETB")
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  entries    LedgerEntry[]
+
+  @@map("ledger_accounts")
+}
+
+/// Append-only double-entry ledger. A posting is two or more rows sharing posting_id whose
+/// amounts sum to zero; debits are positive, credits negative. The migration enforces all of it
+/// in the database: a deferred trigger rejects an unbalanced posting at commit, and another
+/// rejects every UPDATE and DELETE. A mistake is corrected with a reversing posting.
+model LedgerEntry {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postingId   String        @map("posting_id") @db.Uuid
+  /// What the posting records, e.g. "payment:<id>:captured" or "refund:<id>:succeeded". Unique
+  /// per account, so the same posting can never be written twice.
+  postingKey  String        @map("posting_key")
+  accountId   String        @map("account_id") @db.Uuid
+  account     LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  /// Signed santim: debit > 0, credit < 0, never 0.
+  amountMinor BigInt        @map("amount_minor")
+  paymentId   String?       @map("payment_id") @db.Uuid
+  payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  description String
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([postingKey, accountId])
+  @@index([accountId])
+  @@index([postingId])
+  @@index([paymentId])
+  @@map("ledger_entries")
 }

@@ -6,6 +6,7 @@ import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { ApiExceptionFilter } from './errors/api-exception.filter.js';
 import { HealthModule } from './health/health.module.js';
+import { LedgerModule } from './ledger/ledger.module.js';
 import { buildPinoHttpOptions } from './logging/logger.options.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
@@ -22,6 +23,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
       useFactory: (env: Env) => ({ pinoHttp: buildPinoHttpOptions(env) }),
     }),
     PrismaModule,
+    LedgerModule,
     AuthModule,
     MerchantsModule,
     PaymentsModule,
