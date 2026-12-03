@@ -26,6 +26,7 @@ describe('parseEnv', () => {
       BIRRRAIL_WORKER_LEASE_SECONDS: 60,
       BIRRRAIL_WORKER_POLL_MS: 1_000,
       BIRRRAIL_WEBHOOK_MAX_ATTEMPTS: 10,
+      BIRRRAIL_STUCK_AFTER_SECONDS: 300,
       BIRRRAIL_OUTBOX_MAX_ATTEMPTS: 12,
       BIRRRAIL_SANDBOX_CHECKOUT_URL: 'http://localhost:3000/sandbox/checkout',
       BIRRRAIL_SANDBOX_WEBHOOK_URL: 'http://localhost:3000/v1/webhooks/sandbox',

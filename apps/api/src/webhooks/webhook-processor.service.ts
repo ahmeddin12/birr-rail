@@ -1,10 +1,9 @@
-import { amountMinorFromDb } from '@birr-rail/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import type { WebhookEventStatus } from '../generated/prisma/enums.js';
+import { PaymentVerifier } from '../payments/payment-verifier.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { PaymentProviders } from '../providers/payment-providers.js';
 import type { ClaimedEvent } from './webhook-queue.service.js';
 
 /** Stored on the event: what processing concluded. Every outcome finishes the event. */
@@ -39,7 +38,7 @@ export class WebhookProcessor {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly providers: PaymentProviders,
+    private readonly verifier: PaymentVerifier,
     private readonly payments: PaymentsService,
   ) {}
 
@@ -99,49 +98,26 @@ export class WebhookProcessor {
     const payment = isPaymentId(event.txRef)
       ? await this.prisma.payment.findFirst({
           where: { id: event.txRef, provider: event.provider },
-          select: { id: true, amountMinor: true },
+          select: { id: true, provider: true, amountMinor: true },
         })
       : null;
     if (payment === null) {
       return { kind: 'finish', outcome: 'payment_not_found' };
     }
 
-    const verified = await this.providers.get(event.provider).verifyPayment(payment.id);
-    if (verified.kind === 'not_found') {
-      return { kind: 'finish', outcome: 'provider_not_found' };
+    const verdict = await this.verifier.check(payment, { eventId: event.id });
+    switch (verdict.kind) {
+      case 'not_found':
+        return { kind: 'finish', outcome: 'provider_not_found' };
+      case 'live':
+        return { kind: 'finish', outcome: 'live_mode_refused' };
+      case 'mismatch':
+        return { kind: 'finish', outcome: 'verification_mismatch' };
+      case 'status':
+        return verdict.status === 'pending'
+          ? { kind: 'finish', outcome: 'still_pending' }
+          : { kind: 'transition', paymentId: payment.id, to: verdict.status };
     }
-    if (verified.live) {
-      this.logger.error(
-        { eventId: event.id, paymentId: payment.id, provider: event.provider },
-        'Provider reported a live transaction; Birr Rail is sandbox-only and will not apply it',
-      );
-      return { kind: 'finish', outcome: 'live_mode_refused' };
-    }
-    const amountMinor = amountMinorFromDb(payment.amountMinor);
-    if (
-      verified.txRef !== payment.id ||
-      verified.amountMinor !== amountMinor ||
-      verified.currency !== 'ETB'
-    ) {
-      this.logger.error(
-        {
-          eventId: event.id,
-          paymentId: payment.id,
-          expected: { amountMinor, currency: 'ETB' },
-          reported: {
-            txRef: verified.txRef,
-            amountMinor: verified.amountMinor,
-            currency: verified.currency,
-          },
-        },
-        'Provider record does not match the payment; not applied',
-      );
-      return { kind: 'finish', outcome: 'verification_mismatch' };
-    }
-    if (verified.status === 'pending') {
-      return { kind: 'finish', outcome: 'still_pending' };
-    }
-    return { kind: 'transition', paymentId: payment.id, to: verified.status };
   }
 }
 

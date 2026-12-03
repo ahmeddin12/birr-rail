@@ -28,6 +28,11 @@ const envSchema = z
     BIRRRAIL_WORKER_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
     /** Attempts per webhook event before it is marked dead for a person to look at. */
     BIRRRAIL_WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(10),
+    /**
+     * How old a payment still created, or a refund still pending, must be before the jobs ask
+     * the provider about it. Longer than any request that could still be working on it.
+     */
+    BIRRRAIL_STUCK_AFTER_SECONDS: z.coerce.number().int().min(60).max(86_400).default(300),
     /** Delivery attempts per outbox event before it is marked dead (about 3.5 hours at the default). */
     BIRRRAIL_OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(12),
     /** Where customers open a sandbox checkout. Defaults to this API, on BIRRRAIL_PORT. */

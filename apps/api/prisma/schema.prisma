@@ -374,3 +374,17 @@ model SandboxRefund {
   @@index([txRef])
   @@map("sandbox_refunds")
 }
+
+/// One row per scheduled job, used as both lock and schedule: a worker may run the job only
+/// once locked_until has passed, and claims it by moving locked_until forward. After a run it
+/// is set to the next due time, so with any number of workers each run happens once.
+model JobLease {
+  name           String    @id
+  lockedUntil    DateTime  @map("locked_until") @db.Timestamptz(6)
+  lastStartedAt  DateTime? @map("last_started_at") @db.Timestamptz(6)
+  lastFinishedAt DateTime? @map("last_finished_at") @db.Timestamptz(6)
+  /// The last run's summary or error, for the Console.
+  lastResult     String?   @map("last_result")
+
+  @@map("job_leases")
+}
