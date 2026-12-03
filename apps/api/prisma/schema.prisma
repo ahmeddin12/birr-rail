@@ -144,6 +144,8 @@ model SandboxCharge {
   status      SandboxChargeStatus @default(pending)
   /// One of SANDBOX_BEHAVIORS: what the checkout page sends once the customer pays.
   behavior    String
+  /// Where the checkout page links the customer afterwards; given by the merchant at create.
+  returnUrl   String?             @map("return_url")
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
 

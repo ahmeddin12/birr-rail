@@ -14,6 +14,7 @@ export class SandboxChargesStore implements SandboxStore {
         txRef: charge.txRef,
         amountMinor: BigInt(charge.amountMinor),
         behavior: charge.behavior,
+        returnUrl: charge.returnUrl,
       },
     });
   }
@@ -31,6 +32,20 @@ export class SandboxChargesStore implements SandboxStore {
       amountMinor: amountMinorFromDb(row.amountMinor),
       status: row.status,
       behavior: row.behavior,
+      returnUrl: row.returnUrl,
     };
+  }
+
+  /**
+   * The customer finished on the checkout page. Only a pending charge can be settled, in one
+   * conditional update, so a double-clicked Pay button settles it and sends its webhooks once.
+   * Returns the settled charge, or null if it was not pending.
+   */
+  async settle(txRef: string, status: 'succeeded' | 'failed'): Promise<SandboxCharge | null> {
+    const { count } = await this.prisma.sandboxCharge.updateMany({
+      where: { txRef, status: 'pending' },
+      data: { status, updatedAt: new Date() },
+    });
+    return count === 1 ? this.find(txRef) : null;
   }
 }

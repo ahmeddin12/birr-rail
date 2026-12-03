@@ -62,6 +62,7 @@ describe('SandboxProvider.createPayment', () => {
       amountMinor: 45_050,
       status: 'pending',
       behavior: 'succeed',
+      returnUrl: null,
     });
   });
 
@@ -136,6 +137,7 @@ describe('SandboxProvider.verifyPayment', () => {
       amountMinor: 45_050,
       status: 'succeeded',
       behavior: 'succeed',
+      returnUrl: null,
     });
 
     expect(await sandbox.verifyPayment(TX_REF)).toEqual({

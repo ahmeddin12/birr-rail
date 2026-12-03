@@ -28,6 +28,10 @@ const envSchema = z
     BIRRRAIL_SANDBOX_CHECKOUT_URL: z
       .url({ protocol: /^https?$/ })
       .default('http://localhost:3000/sandbox/checkout'),
+    /** Where the Sandbox posts its webhooks: this API's own endpoint. */
+    BIRRRAIL_SANDBOX_WEBHOOK_URL: z
+      .url({ protocol: /^https?$/ })
+      .default('http://localhost:3000/v1/webhooks/sandbox'),
     BIRRRAIL_SANDBOX_SLOW_MS: z.coerce.number().int().min(0).max(30_000).default(3_000),
     /** Signs the Sandbox's webhooks. Required: a default would be a secret everyone knows. */
     BIRRRAIL_SANDBOX_WEBHOOK_SECRET: z.string().min(32),

@@ -8,7 +8,7 @@ Birr Rail is a payment orchestration layer: one API in front of Ethiopian paymen
 
 ## Status
 
-**Phase 0: project setup.** Payments, webhooks, the outbox, the ledger and reconciliation are planned and not built yet. See [Roadmap](#roadmap).
+**Phase 3: inbound webhooks and Chapa adapter.** Merchants, API keys, payments with idempotent creation, and provider webhooks processed by a worker are built. The Chapa adapter is written against Chapa's test mode but not yet confirmed with a real test account. The outbox, ledger and reconciliation are not built yet. See [Roadmap](#roadmap).
 
 ## What it is meant to demonstrate
 
@@ -26,11 +26,14 @@ Requirements: Node 24, pnpm 11, Docker.
 ```sh
 pnpm install
 pnpm infra:up                            # Postgres 16 on 127.0.0.1:5440, Redis 7 on 127.0.0.1:6390
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env   # then set BIRRRAIL_SANDBOX_WEBHOOK_SECRET (see the file)
 pnpm test                                # unit tests
 pnpm test:e2e                            # e2e tests against the real payments_test database
 pnpm dev                                 # API on http://localhost:3000
+pnpm dev:worker                          # in a second terminal: processes webhooks
 ```
+
+Try a payment: create a merchant with `pnpm build && pnpm merchant:create "My Shop"`, create a payment with `POST /v1/payments`, open its `checkout_url` and press Pay. The Sandbox sends a signed webhook, the worker asks the Sandbox for the payment's real status, and `GET /v1/payments/:id` shows `succeeded`. Set `metadata.sandbox_behavior` to `decline`, `duplicate_webhook`, `out_of_order` or `never_confirms` to see the failure cases.
 
 Check it is running: `GET /health` (liveness) and `GET /ready` (database reachable).
 
@@ -38,17 +41,18 @@ The `payments_test` database is created by an init script that only runs on an e
 
 ## Commands
 
-| Command           | What it does                                             |
-| ----------------- | -------------------------------------------------------- |
-| `pnpm dev`        | Run the API in watch mode                                |
-| `pnpm build`      | Build all packages                                       |
-| `pnpm lint`       | ESLint with type-aware rules                             |
-| `pnpm typecheck`  | TypeScript in strict mode, no emit                       |
-| `pnpm test`       | Unit tests (Vitest)                                      |
-| `pnpm test:e2e`   | End-to-end tests (Vitest + Supertest, real Postgres)     |
-| `pnpm format`     | Format with Prettier (`format:check` in CI)              |
-| `pnpm infra:up`   | Start Postgres and Redis and wait until they are healthy |
-| `pnpm infra:down` | Stop them (data is kept in Docker volumes)               |
+| Command           | What it does                                              |
+| ----------------- | --------------------------------------------------------- |
+| `pnpm dev`        | Run the API in watch mode                                 |
+| `pnpm dev:worker` | Run the webhook worker; restarts when `pnpm dev` rebuilds |
+| `pnpm build`      | Build all packages                                        |
+| `pnpm lint`       | ESLint with type-aware rules                              |
+| `pnpm typecheck`  | TypeScript in strict mode, no emit                        |
+| `pnpm test`       | Unit tests (Vitest)                                       |
+| `pnpm test:e2e`   | End-to-end tests (Vitest + Supertest, real Postgres)      |
+| `pnpm format`     | Format with Prettier (`format:check` in CI)               |
+| `pnpm infra:up`   | Start Postgres and Redis and wait until they are healthy  |
+| `pnpm infra:down` | Stop them (data is kept in Docker volumes)                |
 
 ## Repository layout
 
@@ -56,8 +60,8 @@ The `payments_test` database is created by an init script that only runs on an e
 apps/api            NestJS API and worker (Prisma, Postgres)
 apps/dashboard      Birr Rail Console (Next.js), planned
 apps/demo-shop      Example merchant integration, planned
-packages/shared     Shared types, zod schemas, money helpers, planned
-packages/provider-kit  PaymentProvider interface, Birr Rail Sandbox and Chapa adapters, planned
+packages/shared     Shared types, zod schemas, money helpers
+packages/provider-kit  PaymentProvider interface, Birr Rail Sandbox and Chapa adapters
 packages/sdk        @birr-rail/sdk, planned
 infra/              Docker Compose for local dependencies
 docs/               Decisions, architecture and runbook
@@ -65,10 +69,10 @@ docs/               Decisions, architecture and runbook
 
 ## Roadmap
 
-0. Setup: monorepo, CI, real-database test harness (in progress)
-1. Foundation: merchants, API keys, payment state machine, error format
-2. Create payment, idempotency, Birr Rail Sandbox provider
-3. Inbound webhooks and Chapa adapter (test mode)
+0. Setup: monorepo, CI, real-database test harness (done)
+1. Foundation: merchants, API keys, payment state machine, error format (done)
+2. Create payment, idempotency, Birr Rail Sandbox provider (done)
+3. Inbound webhooks and Chapa adapter, test mode (built; Chapa unconfirmed against a test account)
 4. Transactional outbox and outbound merchant webhooks
 5. Ledger, refunds, expiry, reconciliation
 6. Birr Rail Console dashboard

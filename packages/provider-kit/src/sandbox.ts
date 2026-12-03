@@ -42,6 +42,8 @@ export interface SandboxCharge {
   amountMinor: number;
   status: SandboxChargeStatus;
   behavior: SandboxBehavior;
+  /** Where the checkout page sends the customer afterwards, as the merchant asked at create. */
+  returnUrl: string | null;
 }
 
 /**
@@ -184,6 +186,7 @@ export class SandboxProvider implements PaymentProvider {
         txRef: input.txRef,
         amountMinor: input.amountMinor,
         behavior,
+        returnUrl: input.returnUrl,
       });
     } catch {
       // To the caller this is the provider failing mid-request: the outcome is unknown.
