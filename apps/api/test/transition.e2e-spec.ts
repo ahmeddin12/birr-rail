@@ -43,6 +43,7 @@ describe('PaymentsService.transition against the real database', () => {
           select: { fromStatus: true, toStatus: true, version: true },
           orderBy: { version: 'asc' },
         },
+        outboxEvents: { select: { type: true } },
       },
     });
 
@@ -66,18 +67,22 @@ describe('PaymentsService.transition against the real database', () => {
     ]);
   });
 
-  it.each(ALLOWED_PAIRS)('applies %s -> %s and records one event', async (from, to) => {
-    const payment = await insertPayment(app, merchantId, from);
+  it.each(ALLOWED_PAIRS)(
+    'applies %s -> %s, records one event and one outbox event',
+    async (from, to) => {
+      const payment = await insertPayment(app, merchantId, from);
 
-    const result = await payments.transition(payment.id, to, 'test');
+      const result = await payments.transition(payment.id, to, 'test');
 
-    expect(result).toEqual({ outcome: 'applied', from, to, version: 1 });
-    expect(await stored(payment.id)).toEqual({
-      status: to,
-      version: 1,
-      events: [{ fromStatus: from, toStatus: to, version: 1 }],
-    });
-  });
+      expect(result).toEqual({ outcome: 'applied', from, to, version: 1 });
+      expect(await stored(payment.id)).toEqual({
+        status: to,
+        version: 1,
+        events: [{ fromStatus: from, toStatus: to, version: 1 }],
+        outboxEvents: [{ type: `payment.${to}` }],
+      });
+    },
+  );
 
   it.each(REFUSED_PAIRS)('ignores %s -> %s and changes nothing', async (from, to) => {
     const payment = await insertPayment(app, merchantId, from);
@@ -85,7 +90,12 @@ describe('PaymentsService.transition against the real database', () => {
     const result = await payments.transition(payment.id, to, 'test');
 
     expect(result).toEqual({ outcome: 'ignored', current: from });
-    expect(await stored(payment.id)).toEqual({ status: from, version: 0, events: [] });
+    expect(await stored(payment.id)).toEqual({
+      status: from,
+      version: 0,
+      events: [],
+      outboxEvents: [],
+    });
   });
 
   it.each(SAME_STATUS_PAIRS)(
@@ -97,7 +107,12 @@ describe('PaymentsService.transition against the real database', () => {
       const result = await payments.transition(payment.id, to, 'test');
 
       expect(result).toEqual({ outcome: 'unchanged', current: from });
-      expect(await stored(payment.id)).toEqual({ status: from, version: 0, events: [] });
+      expect(await stored(payment.id)).toEqual({
+        status: from,
+        version: 0,
+        events: [],
+        outboxEvents: [],
+      });
       expect(warn).not.toHaveBeenCalled();
     },
   );
@@ -146,6 +161,56 @@ describe('PaymentsService.transition against the real database', () => {
       expect(after.status).toBe(applied[0]?.to);
       expect(after.version).toBe(1);
       expect(after.events).toHaveLength(1);
+      expect(after.outboxEvents).toEqual([{ type: `payment.${applied[0]?.to ?? ''}` }]);
     },
   );
+
+  // The outbox guarantee: the merchant's event exists exactly when the change it announces does.
+  it('a rolled-back transaction leaves neither the status change nor its outbox event', async () => {
+    const prisma = app.get(PrismaService);
+    const payment = await insertPayment(app, merchantId, 'pending');
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        const result = await payments.transitionWithin(tx, payment.id, 'succeeded', 'test');
+        expect(result.outcome).toBe('applied');
+        // Inside the transaction, both are there...
+        expect(await tx.outboxEvent.count({ where: { paymentId: payment.id } })).toBe(1);
+        throw new Error('roll back');
+      }),
+    ).rejects.toThrow('roll back');
+
+    // ...and after the rollback, neither is.
+    expect(await stored(payment.id)).toEqual({
+      status: 'pending',
+      version: 0,
+      events: [],
+      outboxEvents: [],
+    });
+  });
+
+  it('puts the payment as it is after the change in the outbox event', async () => {
+    const payment = await insertPayment(app, merchantId, 'pending');
+
+    await payments.transition(payment.id, 'succeeded', 'test');
+
+    const [event] = await app.get(PrismaService).outboxEvent.findMany({
+      where: { paymentId: payment.id },
+    });
+    expect(event).toMatchObject({ merchantId, type: 'payment.succeeded', status: 'pending' });
+    expect(event?.payload).toEqual({
+      id: `evt_${event?.id ?? ''}`,
+      object: 'event',
+      type: 'payment.succeeded',
+      created_at: expect.any(String) as string,
+      data: {
+        object: expect.objectContaining({
+          id: payment.id,
+          object: 'payment',
+          status: 'succeeded',
+          amount_minor: 45_050,
+        }) as object,
+      },
+    });
+  });
 });

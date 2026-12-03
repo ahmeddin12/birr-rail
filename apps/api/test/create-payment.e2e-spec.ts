@@ -94,6 +94,42 @@ describe('POST /v1/payments', () => {
     });
   });
 
+  describe('outbox', () => {
+    it('queues a payment.pending event that already carries the checkout URL', async () => {
+      const payment = paymentOf(await createPayment({ amount_minor: 45_050 }).expect(201));
+
+      const events = await prisma.outboxEvent.findMany({ where: { paymentId: payment.id } });
+
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ merchantId: merchant.id, type: 'payment.pending' });
+      expect(events[0]?.payload).toMatchObject({
+        data: { object: { id: payment.id, status: 'pending', checkout_url: payment.checkout_url } },
+      });
+    });
+
+    it('queues payment.failed when the provider refuses', async () => {
+      const payment = paymentOf(
+        await createPayment({
+          amount_minor: 1_000,
+          metadata: { sandbox_behavior: 'decline' },
+        }).expect(201),
+      );
+
+      const events = await prisma.outboxEvent.findMany({ where: { paymentId: payment.id } });
+      expect(events.map((event) => event.type)).toEqual(['payment.failed']);
+    });
+
+    it('queues nothing while the provider outcome is unknown', async () => {
+      const response = await createPayment({
+        amount_minor: 1_000,
+        metadata: { sandbox_behavior: 'unavailable' },
+      }).expect(502);
+      const paymentId = errorOf(response).details?.payment_id as string;
+
+      expect(await prisma.outboxEvent.count({ where: { paymentId } })).toBe(0);
+    });
+  });
+
   describe('idempotency', () => {
     it('replays the stored response for a retry, without calling the provider again', async () => {
       const provider = vi.spyOn(sandbox, 'createPayment');

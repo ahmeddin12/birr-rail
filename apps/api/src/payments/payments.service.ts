@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
 import type { Payment, Prisma } from '../generated/prisma/client.js';
 import type { PaymentStatus } from '../generated/prisma/enums.js';
+import { paymentStatusEvent } from '../outbox/outbox-event.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
 import { canTransition } from './payment-state.js';
@@ -15,6 +16,9 @@ export type TransitionResult =
   /** The move is not allowed from the current status. Logged, never applied. */
   | { outcome: 'ignored'; current: PaymentStatus }
   | { outcome: 'not_found' };
+
+/** Provider data recorded together with a status change, so the merchant's event includes it. */
+export type PaymentChanges = Pick<Prisma.PaymentUpdateInput, 'providerRef' | 'checkoutUrl'>;
 
 export type CreatePaymentOutcome =
   /** The provider answered; the payment is now pending (checkout ready) or failed (refused). */
@@ -78,20 +82,12 @@ export class PaymentsService {
 
     if (result.kind === 'created') {
       const { providerRef, checkoutUrl } = result;
-      await this.prisma.$transaction(async (tx) => {
-        const transition = await this.transitionWithin(
-          tx,
-          payment.id,
-          'pending',
-          'provider_checkout_created',
-        );
-        if (transition.outcome === 'applied') {
-          await tx.payment.update({
-            where: { id: payment.id },
-            data: { providerRef, checkoutUrl },
-          });
-        }
-      });
+      await this.prisma.$transaction((tx) =>
+        this.transitionWithin(tx, payment.id, 'pending', 'provider_checkout_created', {
+          providerRef,
+          checkoutUrl,
+        }),
+      );
     } else {
       await this.transition(payment.id, 'failed', `provider_rejected:${result.code}`);
     }
@@ -111,17 +107,19 @@ export class PaymentsService {
   }
 
   /**
-   * transition() inside a transaction the caller controls, so related writes (provider data now,
-   * outbox and ledger rows later) commit or roll back together with the status change.
+   * transition() inside a transaction the caller controls, so related writes (ledger rows later)
+   * commit or roll back together with the status change.
    *
-   * Locks the row so concurrent callers queue up, checks the move is allowed, updates status and
-   * version, appends the event. Never call a provider while the transaction is open.
+   * Locks the row so concurrent callers queue up, checks the move is allowed, updates status,
+   * version and any provider data in `changes`, appends the history row and the merchant's outbox
+   * event. Never call a provider while the transaction is open.
    */
   async transitionWithin(
     tx: Prisma.TransactionClient,
     paymentId: string,
     to: PaymentStatus,
     reason: string,
+    changes: PaymentChanges = {},
   ): Promise<TransitionResult> {
     // FOR UPDATE: a second caller blocks here until the first commits, then reads its result.
     const [current] = await tx.$queryRaw<{ status: PaymentStatus; version: number }[]>`
@@ -146,9 +144,16 @@ export class PaymentsService {
       UPDATE payments
       SET status = ${to}::payment_status, version = ${version}, updated_at = now()
       WHERE id = ${paymentId}::uuid`;
+    const payment =
+      Object.keys(changes).length > 0
+        ? await tx.payment.update({ where: { id: paymentId }, data: changes })
+        : await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
     await tx.paymentEvent.create({
       data: { paymentId, fromStatus: current.status, toStatus: to, reason, version },
     });
+    // The merchant's notification commits or rolls back with the change it announces: no change
+    // goes unannounced, and no announcement describes a change that never happened.
+    await tx.outboxEvent.create({ data: paymentStatusEvent(payment) });
     return { outcome: 'applied', from: current.status, to, version };
   }
 }

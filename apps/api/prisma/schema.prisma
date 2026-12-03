@@ -19,6 +19,8 @@ model Merchant {
   apiKeys         ApiKey[]
   payments        Payment[]
   idempotencyKeys IdempotencyKey[]
+  webhookEndpoint WebhookEndpoint?
+  outboxEvents    OutboxEvent[]
 
   @@map("merchants")
 }
@@ -70,6 +72,7 @@ model Payment {
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
   events            PaymentEvent[]
+  outboxEvents      OutboxEvent[]
 
   @@unique([provider, providerRef])
   @@index([merchantId])
@@ -191,4 +194,78 @@ model ProviderWebhookEvent {
   @@unique([provider, providerEventId])
   @@index([status, availableAt])
   @@map("provider_webhook_events")
+}
+
+/// Where a merchant receives Birr Rail's webhooks. One per merchant.
+model WebhookEndpoint {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String   @unique @map("merchant_id") @db.Uuid
+  merchant      Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  url           String
+  /// The signing secret is never stored: it is derived from BIRRRAIL_WEBHOOK_SIGNING_KEY, the
+  /// merchant id and this version. Rotating the secret is version + 1.
+  secretVersion Int      @default(1) @map("secret_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("webhook_endpoints")
+}
+
+enum OutboxStatus {
+  /// Waiting for the dispatcher. A row in this status is a job.
+  pending
+  /// The merchant's endpoint answered 2xx.
+  delivered
+  /// Gave up after too many attempts. POST /v1/outbox/:id/retry queues it again.
+  dead
+  /// The merchant had no webhook endpoint when the event was due. Not retried.
+  no_endpoint
+
+  @@map("outbox_status")
+}
+
+/// Events for merchants, written in the same transaction as the change they describe: a
+/// committed change always has its event, a rolled-back one never does. Also the dispatcher's
+/// queue, claimed with FOR UPDATE SKIP LOCKED like provider_webhook_events.
+model OutboxEvent {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId  String            @map("merchant_id") @db.Uuid
+  merchant    Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  paymentId   String?           @map("payment_id") @db.Uuid
+  payment     Payment?          @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  /// e.g. "payment.succeeded".
+  type        String
+  /// The body sent to the merchant, built when the event is written, so every attempt sends the
+  /// same event with the same id.
+  payload     Json
+  status      OutboxStatus      @default(pending)
+  attempts    Int               @default(0)
+  availableAt DateTime          @default(now()) @map("available_at") @db.Timestamptz(6)
+  lockedUntil DateTime?         @map("locked_until") @db.Timestamptz(6)
+  lastError   String?           @map("last_error")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// When it stopped being pending: delivered, dead or no endpoint.
+  finishedAt  DateTime?         @map("finished_at") @db.Timestamptz(6)
+  deliveries  WebhookDelivery[]
+
+  @@index([status, availableAt])
+  @@index([merchantId, createdAt])
+  @@map("outbox_events")
+}
+
+/// One row per HTTP attempt to deliver an outbox event: what the Console shows as delivery history.
+model WebhookDelivery {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outboxEventId String      @map("outbox_event_id") @db.Uuid
+  outboxEvent   OutboxEvent @relation(fields: [outboxEventId], references: [id], onDelete: Restrict)
+  attempt       Int
+  url           String
+  /// Null when no HTTP response arrived (blocked address, timeout, connection error).
+  statusCode    Int?        @map("status_code")
+  error         String?
+  durationMs    Int         @map("duration_ms")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([outboxEventId])
+  @@map("webhook_deliveries")
 }
