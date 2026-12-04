@@ -3,6 +3,8 @@ import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashSessionToken } from '../src/auth/console-session.js';
+import { ConsoleSessionsService } from '../src/auth/console-sessions.service.js';
 import { CleanupJob } from '../src/jobs/cleanup.job.js';
 import type { PaymentResponse } from '../src/payments/payment.response.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -102,6 +104,22 @@ describe('cleanup job', () => {
 
     expect(await exists(dead)).toBe(true);
     expect(await exists(waiting)).toBe(true);
+  });
+
+  it('deletes Console sessions once they have expired, and keeps live ones', async () => {
+    const live = await app.get(ConsoleSessionsService).open(merchant.keyId);
+    const expired = await app.get(ConsoleSessionsService).open(merchant.keyId);
+    await prisma.$executeRaw`
+      UPDATE console_sessions
+      SET created_at = now() - interval '9 hours', expires_at = now() - interval '1 hour'
+      WHERE token_hash = ${hashSessionToken(expired.token)}`;
+    const sessionsWith = (token: string) =>
+      prisma.consoleSession.count({ where: { tokenHash: hashSessionToken(token) } });
+
+    await app.get(CleanupJob).run();
+
+    expect(await sessionsWith(expired.token)).toBe(0);
+    expect(await sessionsWith(live.token)).toBe(1);
   });
 
   it('works through a backlog bigger than one batch', async () => {

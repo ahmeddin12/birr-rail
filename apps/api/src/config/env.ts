@@ -37,6 +37,8 @@ const envSchema = z
     BIRRRAIL_IDEMPOTENCY_RETENTION_HOURS: z.coerce.number().int().min(1).max(720).default(24),
     /** How long processed provider webhooks, which can hold customer details, are kept. */
     BIRRRAIL_WEBHOOK_RETENTION_DAYS: z.coerce.number().int().min(4).max(3_650).default(30),
+    /** How long a Console sign-in lasts. Fixed from sign-in: using the Console does not extend it. */
+    BIRRRAIL_CONSOLE_SESSION_HOURS: z.coerce.number().int().min(1).max(24).default(8),
     /** Delivery attempts per outbox event before it is marked dead (about 3.5 hours at the default). */
     BIRRRAIL_OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(12),
     /** Where customers open a sandbox checkout. Defaults to this API, on BIRRRAIL_PORT. */

@@ -1,6 +1,8 @@
 export type ApiErrorType =
   | 'invalid_request_error'
   | 'authentication_error'
+  /** Authenticated, but this credential may not do this. */
+  | 'permission_error'
   | 'not_found_error'
   | 'idempotency_error'
   | 'api_error';

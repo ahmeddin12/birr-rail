@@ -71,7 +71,9 @@ describe('API key authentication', () => {
     const spare = await app.get(ApiKeysService).issue(merchant.id);
     await whoami(`Bearer ${merchant.key}`).expect(200);
 
-    expect(await app.get(ApiKeysService).revoke(merchant.id, merchant.keyId)).toBe(true);
+    expect(await app.get(ApiKeysService).revoke(merchant.id, merchant.keyId)).toMatchObject({
+      kind: 'revoked',
+    });
 
     const response = await whoami(`Bearer ${merchant.key}`).expect(401);
     expect(response.body).toMatchObject({ error: { code: 'invalid_api_key' } });
@@ -79,7 +81,9 @@ describe('API key authentication', () => {
   });
 
   it("does not let a merchant revoke another merchant's key", async () => {
-    expect(await app.get(ApiKeysService).revoke(merchantB.id, merchantA.keyId)).toBe(false);
+    expect(await app.get(ApiKeysService).revoke(merchantB.id, merchantA.keyId)).toEqual({
+      kind: 'not_found',
+    });
     await whoami(`Bearer ${merchantA.key}`).expect(200);
   });
 

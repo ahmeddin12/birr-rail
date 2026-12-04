@@ -15,6 +15,7 @@ const MAX_BATCHES = 100;
  * - Processed provider webhooks older than BIRRRAIL_WEBHOOK_RETENTION_DAYS (30). Their raw
  *   bodies can hold customer names, emails and phone numbers. Providers stop retrying long
  *   before (Chapa: 72 hours), so deduplication is unaffected. Dead events are kept for a person.
+ * - Console sessions past their expiry. They stopped working then; this only clears the rows.
  */
 @Injectable()
 export class CleanupJob implements ScheduledJob {
@@ -43,7 +44,12 @@ export class CleanupJob implements ScheduledJob {
             AND processed_at < now() - ${this.env.BIRRRAIL_WEBHOOK_RETENTION_DAYS}::int * interval '1 day'
           LIMIT ${BATCH})`,
     );
-    return JSON.stringify({ idempotencyKeys, webhookEvents });
+    const consoleSessions = await this.inBatches(
+      () => this.prisma.$executeRaw`
+        DELETE FROM console_sessions WHERE id IN (
+          SELECT id FROM console_sessions WHERE expires_at < now() LIMIT ${BATCH})`,
+    );
+    return JSON.stringify({ idempotencyKeys, webhookEvents, consoleSessions });
   }
 
   private async inBatches(deleteBatch: () => Promise<number>): Promise<number> {
