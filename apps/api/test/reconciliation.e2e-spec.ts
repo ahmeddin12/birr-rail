@@ -54,16 +54,6 @@ describe('Reconciliation', () => {
   const transition = (id: string, to: 'succeeded' | 'expired') =>
     app.get(PaymentsService).transition(id, to, 'planted');
 
-  /**
-   * Now by the database's clock, which stamps created_at. A window starting here needs no margin
-   * for clock differences, so nothing created before it (by an earlier test file) slips in.
-   */
-  const databaseNow = async () => {
-    const [row] = await prisma.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
-    if (row === undefined) throw new Error('The database did not report its time');
-    return row.now;
-  };
-
   /** A window around everything created from `since` until now. */
   const reconcileSince = (since: Date) =>
     reconciliation.run('sandbox', { from: since, to: new Date(Date.now() + 1_000) });
@@ -109,13 +99,34 @@ describe('Reconciliation', () => {
     let runId: string;
     const planted: Record<string, string> = {};
     let ghostTxRef: string;
-    let since: Date;
+    /**
+     * A fixed hour in the past that no other test uses. Everything planted is moved into it (or
+     * onto its edges), so the run sees exactly what was planted whatever the clocks do. Windows
+     * taken from "now" failed twice: once catching another file's payment, and once missing one
+     * of ours when the clock of Docker's VM, which Postgres runs in, stepped back.
+     */
+    const window = {
+      from: new Date('2025-06-15T09:00:00.000Z'),
+      to: new Date('2025-06-15T10:00:00.000Z'),
+    };
+    const inside = new Date('2025-06-15T09:30:00.000Z');
+
+    /** Moves a payment, and its charge at the provider, to the given time. */
+    const placeAt = async (paymentId: string, at: Date) => {
+      await prisma.payment.update({ where: { id: paymentId }, data: { createdAt: at } });
+      await prisma.sandboxCharge.updateMany({
+        where: { txRef: paymentId },
+        data: { createdAt: at },
+      });
+    };
 
     beforeAll(async () => {
-      // A difference created just before the window: the run must not look at it.
-      planted.beforeWindow = await pendingPayment();
-      await setCharge(planted.beforeWindow, 'failed');
-      since = await databaseNow();
+      // Differences on the edges, which the run must not look at: just before the start, and
+      // exactly at the end (the window includes its start and excludes its end).
+      planted.justBefore = await pendingPayment();
+      await setCharge(planted.justBefore, 'failed');
+      planted.atTheEnd = await pendingPayment();
+      await setCharge(planted.atTheEnd, 'failed');
 
       // Agreements: nothing to report.
       planted.bothPending = await pendingPayment();
@@ -153,13 +164,31 @@ describe('Reconciliation', () => {
       planted.otherMerchants = await pendingPayment(other);
       await transition(planted.otherMerchants, 'succeeded');
 
-      const run = await reconcileSince(since);
+      for (const [name, id] of Object.entries(planted)) {
+        const at =
+          name === 'justBefore'
+            ? new Date(window.from.getTime() - 1)
+            : name === 'atTheEnd'
+              ? window.to
+              : // One exactly at the start, which belongs to the window.
+                name === 'bothPending'
+                ? window.from
+                : inside;
+        await placeAt(id, at);
+      }
+      await prisma.sandboxCharge.update({
+        where: { txRef: ghostTxRef },
+        data: { createdAt: inside },
+      });
+
+      const run = await reconciliation.run('sandbox', window);
       expect(run.status).toBe('completed');
       runId = run.id;
     });
 
-    it('looks only at payments created inside its window', async () => {
-      expect(await itemsOf(runId, planted.beforeWindow ?? '')).toEqual([]);
+    it('looks only at payments inside its window: its start included, its end excluded', async () => {
+      expect(await itemsOf(runId, planted.justBefore ?? '')).toEqual([]);
+      expect(await itemsOf(runId, planted.atTheEnd ?? '')).toEqual([]);
     });
 
     it('reports nothing where we and the provider agree', async () => {
@@ -236,14 +265,15 @@ describe('Reconciliation', () => {
         unmatchable: 0,
         error: null,
       });
-      // Nine payments planted in the window. At the provider: eight of their charges (one was
-      // deleted) plus the ghost. The payment before the window counts in neither.
+      // Nine payments planted in the window, one of them exactly at its start. At the provider:
+      // eight of their charges (one was deleted) plus the ghost. The two on the edges count in
+      // neither.
       expect(run.paymentsChecked).toBe(9);
       expect(run.providerTransactions).toBe(9);
     });
 
     it('a second run finds the fixed payment in agreement and flags the rest again', async () => {
-      const second = await reconcileSince(since);
+      const second = await reconciliation.run('sandbox', window);
 
       expect(await itemsOf(second.id, planted.pendingButPaid ?? '')).toEqual([]);
       expect(await itemsOf(second.id, planted.succeededNotPaid ?? '')).toHaveLength(1);

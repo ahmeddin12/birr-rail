@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
-import type { WebhookEndpoint } from '../generated/prisma/client.js';
+import type { OutboxEvent, WebhookEndpoint } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RESOLVER, type Resolver, checkDestination } from './destination-guard.js';
+import { webhookTestEvent } from './outbox-event.js';
 import { deriveSigningSecret } from './signing-secret.js';
 
 export interface SavedEndpoint {
@@ -21,6 +22,17 @@ export class WebhookEndpointsService {
 
   findForMerchant(merchantId: string): Promise<WebhookEndpoint | null> {
     return this.prisma.webhookEndpoint.findUnique({ where: { merchantId } });
+  }
+
+  /**
+   * Queues a webhook.test event for the dispatcher. Null when the merchant has no endpoint to
+   * test. Endpoints are never deleted, so checking first and inserting after cannot race.
+   */
+  async queueTestEvent(merchantId: string): Promise<OutboxEvent | null> {
+    if ((await this.findForMerchant(merchantId)) === null) {
+      return null;
+    }
+    return this.prisma.outboxEvent.create({ data: webhookTestEvent(merchantId) });
   }
 
   /**

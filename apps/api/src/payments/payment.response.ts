@@ -10,6 +10,8 @@ export interface PaymentResponse {
   amount_minor: number;
   currency: 'ETB';
   provider: string;
+  /** The provider's own reference for the payment, once it has one. */
+  provider_ref: string | null;
   merchant_reference: string | null;
   checkout_url: string | null;
   return_url: string | null;
@@ -27,6 +29,7 @@ export function toPaymentResponse(payment: Payment): PaymentResponse {
     amount_minor: amountMinorFromDb(payment.amountMinor),
     currency: 'ETB',
     provider: payment.provider,
+    provider_ref: payment.providerRef,
     merchant_reference: payment.merchantReference,
     checkout_url: payment.checkoutUrl,
     return_url: payment.returnUrl,

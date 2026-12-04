@@ -1,10 +1,11 @@
 import { type WebhookEndpointRequest, webhookEndpointRequestSchema } from '@birr-rail/shared';
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError } from '../errors/api-error.js';
 import type { WebhookEndpoint } from '../generated/prisma/client.js';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 import { BlockedDestinationError } from './destination-guard.js';
+import { type WebhookEventResponse, toWebhookEventResponse } from './webhook-event.response.js';
 import { WebhookEndpointsService } from './webhook-endpoints.service.js';
 
 export interface WebhookEndpointResponse {
@@ -51,15 +52,34 @@ export class WebhookEndpointsController {
   async get(@CurrentMerchant() merchantId: string): Promise<WebhookEndpointResponse> {
     const endpoint = await this.endpoints.findForMerchant(merchantId);
     if (endpoint === null) {
-      throw new ApiError(
-        404,
-        'not_found_error',
-        'webhook_endpoint_not_found',
-        'No webhook endpoint is set.',
-      );
+      throw noEndpoint();
     }
     return toResponse(endpoint);
   }
+
+  /**
+   * Queues a webhook.test event, signed and delivered like any other, so the merchant can see
+   * their endpoint working before real payments depend on it. Follow it at GET
+   * /v1/outbox/events/:id.
+   */
+  @Post('test')
+  @HttpCode(202)
+  async sendTest(@CurrentMerchant() merchantId: string): Promise<WebhookEventResponse> {
+    const event = await this.endpoints.queueTestEvent(merchantId);
+    if (event === null) {
+      throw noEndpoint();
+    }
+    return toWebhookEventResponse({ ...event, deliveries: [] });
+  }
+}
+
+function noEndpoint(): ApiError {
+  return new ApiError(
+    404,
+    'not_found_error',
+    'webhook_endpoint_not_found',
+    'No webhook endpoint is set.',
+  );
 }
 
 function toResponse(endpoint: WebhookEndpoint): WebhookEndpointResponse {

@@ -92,7 +92,8 @@ model Payment {
   /// Incremented by every applied transition.
   version             Int                  @default(0)
   expiresAt           DateTime?            @map("expires_at") @db.Timestamptz(6)
-  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Millisecond precision: the paging cursor for the payment list.
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
   events              PaymentEvent[]
   outboxEvents        OutboxEvent[]
@@ -101,7 +102,8 @@ model Payment {
   reconciliationItems ReconciliationItem[]
 
   @@unique([provider, providerRef])
-  @@index([merchantId])
+  @@index([merchantId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([merchantId, merchantReference])
   @@map("payments")
 }
 
@@ -219,6 +221,7 @@ model ProviderWebhookEvent {
 
   @@unique([provider, providerEventId])
   @@index([status, availableAt])
+  @@index([provider, txRef])
   @@map("provider_webhook_events")
 }
 
@@ -269,13 +272,15 @@ model OutboxEvent {
   availableAt DateTime          @default(now()) @map("available_at") @db.Timestamptz(6)
   lockedUntil DateTime?         @map("locked_until") @db.Timestamptz(6)
   lastError   String?           @map("last_error")
-  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Millisecond precision: the paging cursor for the event list.
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When it stopped being pending: delivered, dead or no endpoint.
   finishedAt  DateTime?         @map("finished_at") @db.Timestamptz(6)
   deliveries  WebhookDelivery[]
 
   @@index([status, availableAt])
-  @@index([merchantId, createdAt])
+  @@index([merchantId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([paymentId])
   @@map("outbox_events")
 }
 

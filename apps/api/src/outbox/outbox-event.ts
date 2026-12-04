@@ -3,21 +3,27 @@ import type { Payment, Prisma, Refund } from '../generated/prisma/client.js';
 import { type PaymentResponse, toPaymentResponse } from '../payments/payment.response.js';
 import { type RefundResponse, toRefundResponse } from '../refunds/refund.response.js';
 
+/** The object of a webhook.test event, sent when a merchant asks to check their endpoint. */
+export interface WebhookTestObject {
+  object: 'webhook_test';
+  message: string;
+}
+
 /** What a merchant's endpoint receives. The id is stable across retries: merchants dedupe on it. */
 export interface WebhookEventBody {
   id: string;
   object: 'event';
   type: string;
   created_at: string;
-  data: { object: PaymentResponse | RefundResponse };
+  data: { object: PaymentResponse | RefundResponse | WebhookTestObject };
 }
 
 function outboxEvent(
   merchantId: string,
-  paymentId: string,
+  paymentId: string | null,
   type: string,
   createdAt: Date,
-  object: PaymentResponse | RefundResponse,
+  object: WebhookEventBody['data']['object'],
 ): Prisma.OutboxEventUncheckedCreateInput {
   const id = randomUUID();
   const body: WebhookEventBody = {
@@ -50,4 +56,12 @@ export function refundStatusEvent(refund: Refund): Prisma.OutboxEventUncheckedCr
     refund.updatedAt,
     toRefundResponse(refund),
   );
+}
+
+/** A webhook.test event: delivered like any other, so it shows whether the endpoint works. */
+export function webhookTestEvent(merchantId: string): Prisma.OutboxEventUncheckedCreateInput {
+  return outboxEvent(merchantId, null, 'webhook.test', new Date(), {
+    object: 'webhook_test',
+    message: 'A test event from Birr Rail. No payment is involved.',
+  });
 }

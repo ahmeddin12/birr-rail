@@ -1,18 +1,39 @@
 import { type CreatePaymentRequest, createPaymentRequestSchema } from '@birr-rail/shared';
-import { Body, Controller, Get, Headers, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError, toErrorBody } from '../errors/api-error.js';
+import { PaymentStatus } from '../generated/prisma/enums.js';
 import { parseIdempotencyKey } from '../idempotency/idempotency-key.js';
 import { IdempotencyService, type StoredResponse } from '../idempotency/idempotency.service.js';
 import { requestIdOf } from '../logging/request-id.js';
+import { type Page, decodeCursor, pageQuerySchema, toPage } from '../pagination/cursor.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 import { type PaymentResponse, toPaymentResponse } from './payment.response.js';
 import { type CreatePaymentOutcome, PaymentsService } from './payments.service.js';
 
 const paymentIdSchema = z.uuid();
+
+const listPaymentsQuerySchema = pageQuerySchema
+  .extend({
+    status: z.enum(PaymentStatus).optional(),
+    /** Inclusive. An ISO 8601 time with a zone, e.g. 2026-12-04T00:00:00+03:00. */
+    created_from: z.iso.datetime({ offset: true }).optional(),
+    /** Exclusive. */
+    created_to: z.iso.datetime({ offset: true }).optional(),
+    merchant_reference: z.string().min(1).max(255).optional(),
+  })
+  .refine(
+    (query) =>
+      query.created_from === undefined ||
+      query.created_to === undefined ||
+      new Date(query.created_from) < new Date(query.created_to),
+    { path: ['created_to'], message: 'must be later than created_from' },
+  );
+
+type ListPaymentsQuery = z.output<typeof listPaymentsQuerySchema>;
 
 @Controller('v1/payments')
 export class PaymentsController {
@@ -59,6 +80,31 @@ export class PaymentsController {
       response.setHeader('Idempotent-Replayed', 'true');
     }
     return result.body;
+  }
+
+  @Get()
+  async list(
+    @CurrentMerchant() merchantId: string,
+    @Query(new ZodValidationPipe(listPaymentsQuerySchema)) query: ListPaymentsQuery,
+  ): Promise<Page<PaymentResponse>> {
+    const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
+    const payments = await this.payments.list(
+      merchantId,
+      {
+        status: query.status,
+        createdFrom: query.created_from === undefined ? undefined : new Date(query.created_from),
+        createdTo: query.created_to === undefined ? undefined : new Date(query.created_to),
+        merchantReference: query.merchant_reference,
+      },
+      cursor,
+      query.limit + 1,
+    );
+    return toPage(
+      payments,
+      query.limit,
+      (payment) => ({ at: payment.createdAt, id: payment.id }),
+      toPaymentResponse,
+    );
   }
 
   @Get(':id')

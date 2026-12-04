@@ -6,6 +6,7 @@ import type { Payment, Prisma } from '../generated/prisma/client.js';
 import type { PaymentStatus } from '../generated/prisma/enums.js';
 import { LedgerService, paymentCapturedPosting } from '../ledger/ledger.service.js';
 import { paymentStatusEvent } from '../outbox/outbox-event.js';
+import { type Cursor, afterCursor } from '../pagination/cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
 import { canTransition } from './payment-state.js';
@@ -27,6 +28,16 @@ export type CreatePaymentOutcome =
   /** The provider's answer is unknown. The payment stays created until it is resolved later. */
   | { kind: 'provider_unavailable'; paymentId: string };
 
+export interface PaymentFilters {
+  status?: PaymentStatus;
+  /** Inclusive. */
+  createdFrom?: Date;
+  /** Exclusive. */
+  createdTo?: Date;
+  /** Exact match: merchants look up their own order ids. */
+  merchantReference?: string;
+}
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -41,6 +52,26 @@ export class PaymentsService {
   /** Scoped by merchant: another merchant's payment is indistinguishable from a missing one. */
   findForMerchant(merchantId: string, paymentId: string): Promise<Payment | null> {
     return this.prisma.payment.findFirst({ where: { id: paymentId, merchantId } });
+  }
+
+  /** The merchant's payments matching the filters, newest first, for cursor pages. */
+  list(
+    merchantId: string,
+    filters: PaymentFilters,
+    cursor: Cursor | null,
+    take: number,
+  ): Promise<Payment[]> {
+    return this.prisma.payment.findMany({
+      where: {
+        merchantId,
+        status: filters.status,
+        merchantReference: filters.merchantReference,
+        createdAt: { gte: filters.createdFrom, lt: filters.createdTo },
+        ...afterCursor(cursor, 'createdAt'),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
   }
 
   /**

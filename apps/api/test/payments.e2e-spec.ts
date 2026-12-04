@@ -44,6 +44,7 @@ describe('GET /v1/payments/:id', () => {
       amount_minor: 45_050,
       currency: 'ETB',
       provider: 'mock',
+      provider_ref: null,
       merchant_reference: null,
       checkout_url: null,
       return_url: null,
