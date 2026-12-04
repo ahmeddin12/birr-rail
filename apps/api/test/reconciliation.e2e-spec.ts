@@ -54,6 +54,16 @@ describe('Reconciliation', () => {
   const transition = (id: string, to: 'succeeded' | 'expired') =>
     app.get(PaymentsService).transition(id, to, 'planted');
 
+  /**
+   * Now by the database's clock, which stamps created_at. A window starting here needs no margin
+   * for clock differences, so nothing created before it (by an earlier test file) slips in.
+   */
+  const databaseNow = async () => {
+    const [row] = await prisma.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
+    if (row === undefined) throw new Error('The database did not report its time');
+    return row.now;
+  };
+
   /** A window around everything created from `since` until now. */
   const reconcileSince = (since: Date) =>
     reconciliation.run('sandbox', { from: since, to: new Date(Date.now() + 1_000) });
@@ -102,7 +112,10 @@ describe('Reconciliation', () => {
     let since: Date;
 
     beforeAll(async () => {
-      since = new Date(Date.now() - 1_000);
+      // A difference created just before the window: the run must not look at it.
+      planted.beforeWindow = await pendingPayment();
+      await setCharge(planted.beforeWindow, 'failed');
+      since = await databaseNow();
 
       // Agreements: nothing to report.
       planted.bothPending = await pendingPayment();
@@ -143,6 +156,10 @@ describe('Reconciliation', () => {
       const run = await reconcileSince(since);
       expect(run.status).toBe('completed');
       runId = run.id;
+    });
+
+    it('looks only at payments created inside its window', async () => {
+      expect(await itemsOf(runId, planted.beforeWindow ?? '')).toEqual([]);
     });
 
     it('reports nothing where we and the provider agree', async () => {
@@ -219,8 +236,8 @@ describe('Reconciliation', () => {
         unmatchable: 0,
         error: null,
       });
-      // Nine payments planted. At the provider: eight of their charges (one was deleted) plus
-      // the ghost.
+      // Nine payments planted in the window. At the provider: eight of their charges (one was
+      // deleted) plus the ghost. The payment before the window counts in neither.
       expect(run.paymentsChecked).toBe(9);
       expect(run.providerTransactions).toBe(9);
     });
