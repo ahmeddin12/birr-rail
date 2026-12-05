@@ -1,27 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { birrToSantim, santimToBirr } from './amount.js';
-
-describe('santimToBirr', () => {
-  it.each([
-    [45_050, '450.50'],
-    [45_000, '450.00'],
-    [100, '1.00'],
-    [99, '0.99'],
-    [1, '0.01'],
-    [0, '0.00'],
-    [1_000_000_000, '10000000.00'],
-    [Number.MAX_SAFE_INTEGER, '90071992547409.91'],
-  ])('%i santim is "%s" birr', (santim, birr) => {
-    expect(santimToBirr(santim)).toBe(birr);
-  });
-
-  it.each([-1, 0.5, 450.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])(
-    'refuses %s',
-    (santim) => {
-      expect(() => santimToBirr(santim)).toThrow(RangeError);
-    },
-  );
-});
+import { santimToBirr } from '@birr-rail/shared';
+import { birrToSantim } from './amount.js';
 
 describe('birrToSantim', () => {
   it.each<[string | number, number]>([

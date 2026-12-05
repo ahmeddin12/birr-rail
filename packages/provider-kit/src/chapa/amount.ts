@@ -1,6 +1,7 @@
-// The only place santim meets birr. Chapa speaks decimal birr ("450.50", or 450.5 as a JSON
-// number); Birr Rail speaks integer santim (45050). Both directions work on decimal text, never
-// on floating-point arithmetic, so an amount is either converted exactly or refused.
+// Reading Chapa's amounts. Chapa speaks decimal birr ("450.50", or 450.5 as a JSON number); Birr
+// Rail speaks integer santim (45050). Parsing works on decimal text, never on floating-point
+// arithmetic, so an amount is either converted exactly or refused. The other direction is
+// santimToBirr() in @birr-rail/shared.
 
 const BIRR_TEXT = /^(0|[1-9]\d*)(?:\.(\d+))?$/;
 
@@ -9,15 +10,6 @@ const BIRR_TEXT = /^(0|[1-9]\d*)(?:\.(\d+))?$/;
  * Two of those are santim, so larger numbers could already have been rounded by JSON.parse.
  */
 const MAX_EXACT_NUMERIC_BIRR = 1e13;
-
-/** 45050 → "450.50". Chapa takes amounts as strings. */
-export function santimToBirr(amountMinor: number): string {
-  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
-    throw new RangeError(`Expected a whole, non-negative number of santim, got ${amountMinor}`);
-  }
-  const digits = String(amountMinor).padStart(3, '0');
-  return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
-}
 
 /**
  * "450.50", "450.5", 450.5 or "450" → 45050. A JSON number is read through its shortest decimal

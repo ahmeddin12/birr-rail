@@ -1,4 +1,4 @@
-export { birrToSantim, santimToBirr } from './chapa/amount.js';
+export { birrToSantim } from './chapa/amount.js';
 export {
   CHAPA_API_BASE_URL,
   CHAPA_PROVIDER,

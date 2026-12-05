@@ -1,4 +1,5 @@
-import { type SandboxCharge, santimToBirr } from '@birr-rail/provider-kit';
+import type { SandboxCharge } from '@birr-rail/provider-kit';
+import { santimToBirr } from '@birr-rail/shared';
 
 // Plain HTML, built on the server with every value escaped. No scripts: the page's
 // Content-Security-Policy (sandbox-checkout.controller.ts) forbids them anyway.

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { santimToBirr } from '@birr-rail/shared';
 import { z } from 'zod';
 import {
   type CreatePaymentInput,
@@ -16,7 +17,7 @@ import {
   type WebhookRequest,
 } from '../provider.js';
 import { hexDigestMatches, hmacSha256Hex } from '../webhook-signature.js';
-import { birrToSantim, santimToBirr } from './amount.js';
+import { birrToSantim } from './amount.js';
 
 // Sources, checked 2026-12-02 (see docs/DECISIONS.md): developer.chapa.co (accept-payments,
 // verify-payments, webhooks) and Chapa's official Laravel SDK, whose validateWebhook() is the
