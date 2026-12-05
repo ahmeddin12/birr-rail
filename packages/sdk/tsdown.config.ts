@@ -14,4 +14,8 @@ export default defineConfig({
     // declarations, so users get the types without a package they cannot install.
     dts: { alwaysBundle: ['@birr-rail/shared'] },
   },
+  // Checks of the package as published: its package.json, and its types in every way Node and
+  // bundlers resolve them (ESM and CJS). Any problem fails the build.
+  publint: { strict: true, level: 'suggestion' },
+  attw: { profile: 'strict', level: 'error' },
 });

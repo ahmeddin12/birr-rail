@@ -3,6 +3,23 @@
   "version": "0.1.0",
   "description": "TypeScript client for the Birr Rail sandbox payment API. Sandbox only: it never moves real money.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmeddin12/birr-rail.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/ahmeddin12/birr-rail/tree/main/packages/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/ahmeddin12/birr-rail/issues"
+  },
+  "keywords": [
+    "birr-rail",
+    "payments",
+    "ethiopia",
+    "sandbox",
+    "webhooks",
+    "idempotency"
+  ],
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",
@@ -21,7 +38,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22"
@@ -33,9 +51,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@arethetypeswrong/core": "0.18.5",
     "@birr-rail/provider-kit": "workspace:*",
     "@birr-rail/shared": "workspace:*",
     "@types/node": "catalog:",
+    "publint": "0.3.25",
     "tsdown": "0.23.8",
     "typescript": "catalog:",
     "vite": "catalog:",

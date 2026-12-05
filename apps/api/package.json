@@ -35,6 +35,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@birr-rail/sdk": "workspace:*",
     "@nestjs/cli": "^12.0.0",
     "@nestjs/testing": "^12.0.0",
     "@types/express": "^5.0.0",
