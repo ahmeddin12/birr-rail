@@ -1,4 +1,5 @@
 import { Controller, Delete, HttpCode, Post, Req } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import { ApiError } from '../errors/api-error.js';
 import { type MerchantResponse, toMerchantResponse } from '../merchants/merchant.response.js';
 import { MerchantsService } from '../merchants/merchants.service.js';
@@ -22,6 +23,8 @@ export interface ConsoleSessionResponse {
  * Sign-in for the Birr Rail Console. The Console server calls these on a person's behalf; the
  * browser never talks to the API directly.
  */
+// For the Birr Rail Console only, not for merchants' code.
+@ApiExcludeController()
 @Controller('v1/console/sessions')
 export class ConsoleSessionsController {
   constructor(

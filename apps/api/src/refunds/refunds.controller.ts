@@ -1,5 +1,10 @@
-import { type CreateRefundRequest, createRefundRequestSchema } from '@birr-rail/shared';
-import { Body, Controller, Headers, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  type CreateRefundRequest,
+  createRefundRequestSchema,
+  refundSchema,
+} from '@birr-rail/shared';
+import { Controller, Headers, Param, Post, Req, Res } from '@nestjs/common';
+import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
@@ -8,12 +13,14 @@ import { parseIdempotencyKey } from '../idempotency/idempotency-key.js';
 import { IdempotencyService, type StoredResponse } from '../idempotency/idempotency.service.js';
 import { requestIdOf } from '../logging/request-id.js';
 import { PaymentsService } from '../payments/payments.service.js';
-import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { ApiIdempotencyKey } from '../openapi/decorators.js';
+import { ValidBody } from '../validation/valid-params.js';
 import { toRefundResponse } from './refund.response.js';
 import { type CreateRefundOutcome, RefundsService } from './refunds.service.js';
 
 const paymentIdSchema = z.uuid();
 
+@ApiTags('Refunds')
 @Controller('v1/payments')
 export class RefundsController {
   constructor(
@@ -27,12 +34,19 @@ export class RefundsController {
    * those mistakes do not use up the key. Refusals that depend on the payment's state (already
    * refunded, too much) are stored and replayed like any other response.
    */
+  @ApiOperation({
+    summary: 'Refund a payment',
+    description:
+      'Refunds all or part of a succeeded payment. The refund starts pending; refund.succeeded or refund.failed follows as a webhook.',
+  })
+  @ApiIdempotencyKey()
+  @ApiCreatedResponse({ description: 'The refund.', standardSchema: refundSchema })
   @Post(':id/refunds')
   async create(
     @CurrentMerchant() merchantId: string,
     @Param('id') paymentId: string,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Body(new ZodValidationPipe(createRefundRequestSchema)) body: CreateRefundRequest,
+    @ValidBody(createRefundRequestSchema) body: CreateRefundRequest,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {

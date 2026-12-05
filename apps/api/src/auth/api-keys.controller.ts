@@ -1,4 +1,5 @@
-import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { ApiError } from '../errors/api-error.js';
 import type { ApiKey } from '../generated/prisma/client.js';
@@ -9,7 +10,7 @@ import {
   pageQuerySchema,
   toPage,
 } from '../pagination/cursor.js';
-import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { ValidQuery } from '../validation/valid-params.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { CurrentAuth, type RequestAuth } from './authenticated-request.js';
 
@@ -31,6 +32,7 @@ const keyIdSchema = z.uuid();
 const notFound = () =>
   new ApiError(404, 'not_found_error', 'api_key_not_found', 'No such API key.');
 
+@ApiTags('API keys')
 @Controller('v1/api-keys')
 export class ApiKeysController {
   constructor(private readonly apiKeys: ApiKeysService) {}
@@ -38,7 +40,7 @@ export class ApiKeysController {
   @Get()
   async list(
     @CurrentAuth() auth: RequestAuth,
-    @Query(new ZodValidationPipe(pageQuerySchema)) query: PageQuery,
+    @ValidQuery(pageQuerySchema) query: PageQuery,
   ): Promise<Page<ApiKeyResponse>> {
     const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
     const keys = await this.apiKeys.list(auth.merchantId, cursor, query.limit + 1);

@@ -1,4 +1,5 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError } from '../errors/api-error.js';
@@ -12,7 +13,7 @@ import {
   toPage,
 } from '../pagination/cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { ValidQuery } from '../validation/valid-params.js';
 
 export interface ReconciliationRunResponse {
   id: string;
@@ -47,6 +48,7 @@ const runIdSchema = z.uuid();
  * Runs cover all merchants, but each merchant sees only its own items and counts. Transactions
  * only the provider knows belong to no merchant and are not shown here.
  */
+@ApiTags('Reconciliation')
 @Controller('v1/reconciliation/runs')
 export class ReconciliationController {
   constructor(private readonly prisma: PrismaService) {}
@@ -54,7 +56,7 @@ export class ReconciliationController {
   @Get()
   async listRuns(
     @CurrentMerchant() merchantId: string,
-    @Query(new ZodValidationPipe(pageQuerySchema)) query: PageQuery,
+    @ValidQuery(pageQuerySchema) query: PageQuery,
   ): Promise<Page<ReconciliationRunResponse>> {
     const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
     const runs = await this.prisma.reconciliationRun.findMany({
@@ -93,7 +95,7 @@ export class ReconciliationController {
   async listItems(
     @CurrentMerchant() merchantId: string,
     @Param('id') runId: string,
-    @Query(new ZodValidationPipe(pageQuerySchema)) query: PageQuery,
+    @ValidQuery(pageQuerySchema) query: PageQuery,
   ): Promise<Page<ReconciliationItemResponse>> {
     const exists =
       runIdSchema.safeParse(runId).success &&

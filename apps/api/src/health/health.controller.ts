@@ -1,4 +1,5 @@
 import { Controller, Get, Logger } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/public.decorator.js';
 import { ApiError } from '../errors/api-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -8,6 +9,7 @@ interface ReadyResponse {
   checks: { database: 'up' };
 }
 
+@ApiTags('Health')
 @Public()
 @Controller()
 export class HealthController {

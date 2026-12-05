@@ -1,5 +1,6 @@
 import type { INestApplication, NestApplicationOptions } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
+import { setUpOpenApi } from './openapi/openapi.js';
 
 /** Shared by main.ts and the e2e tests so tests boot the app exactly like production does. */
 export const APP_OPTIONS: NestApplicationOptions = {
@@ -11,4 +12,5 @@ export const APP_OPTIONS: NestApplicationOptions = {
 
 export function configureApp(app: INestApplication): void {
   app.useLogger(app.get(Logger));
+  setUpOpenApi(app);
 }

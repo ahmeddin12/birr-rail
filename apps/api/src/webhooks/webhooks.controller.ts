@@ -8,6 +8,7 @@ import {
   type RawBodyRequest,
   Req,
 } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { Public } from '../auth/public.decorator.js';
 import { ApiError } from '../errors/api-error.js';
@@ -20,6 +21,8 @@ export interface WebhookAck {
 }
 
 /** Called by providers, not merchants: protected by each provider's signature, not an API key. */
+// Where providers send their webhooks: not part of the merchant API.
+@ApiExcludeController()
 @Public()
 @Controller('v1/webhooks')
 export class WebhooksController {

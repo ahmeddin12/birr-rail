@@ -64,14 +64,17 @@ export interface Page<T> {
   next_cursor: string | null;
 }
 
-export type ApiErrorType =
-  | 'invalid_request_error'
-  | 'authentication_error'
-  /** Authenticated, but this credential may not do this. */
-  | 'permission_error'
-  | 'not_found_error'
-  | 'idempotency_error'
-  | 'api_error';
+export const API_ERROR_TYPES = [
+  'invalid_request_error',
+  'authentication_error',
+  // Authenticated, but this credential may not do this.
+  'permission_error',
+  'not_found_error',
+  'idempotency_error',
+  'api_error',
+] as const;
+
+export type ApiErrorType = (typeof API_ERROR_TYPES)[number];
 
 /** The body of every error response. */
 export interface ApiErrorBody {

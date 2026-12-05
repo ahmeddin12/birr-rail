@@ -1,4 +1,5 @@
 import { Controller, Get, Header, Param, Post, Res } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Public } from '../auth/public.decorator.js';
 import { checkoutPage, notFoundPage } from './checkout-page.js';
@@ -14,6 +15,8 @@ const PAGE_POLICY =
  * Birr Rail Sandbox. Public like any provider's checkout; the reference is an unguessable UUID.
  * It reads and writes only the Sandbox's own records, never Birr Rail's payments.
  */
+// Pages for the customer, standing in for a provider's checkout: not part of the merchant API.
+@ApiExcludeController()
 @Public()
 @Controller('sandbox/checkout')
 export class SandboxCheckoutController {

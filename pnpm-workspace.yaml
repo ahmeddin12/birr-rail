@@ -3,8 +3,10 @@ packages:
   - packages/*
 
 # Install scripts are blocked unless listed here. Prisma downloads its schema engine (needed for migrations).
+# @scarf/scarf (via swagger-ui-dist) only reports installs to its vendor: never run it.
 allowBuilds:
   '@prisma/engines': true
+  '@scarf/scarf': false
   prisma: true
 
 # Versions shared across workspace packages. Reference them with "catalog:".

@@ -84,4 +84,7 @@ docs/               Decisions, architecture and runbook
 
 ## Docs
 
+- [Developer docs](docs/README.md): a [quickstart](docs/quickstart.md), then [webhooks](docs/webhooks.md), [idempotency](docs/idempotency.md), [error codes](docs/errors.md) and [testing with the Sandbox](docs/testing.md)
+- API reference: a running API serves it at `/docs`, and the OpenAPI document at `/docs/openapi.json`
+- [packages/sdk](packages/sdk/README.md): the TypeScript client
 - [docs/DECISIONS.md](docs/DECISIONS.md): design decisions with options and trade-offs

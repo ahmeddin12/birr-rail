@@ -1,9 +1,10 @@
 import { type WebhookEndpointRequest, webhookEndpointRequestSchema } from '@birr-rail/shared';
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError } from '../errors/api-error.js';
 import type { WebhookEndpoint } from '../generated/prisma/client.js';
-import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { ValidBody } from '../validation/valid-params.js';
 import { BlockedDestinationError } from './destination-guard.js';
 import { type WebhookEventResponse, toWebhookEventResponse } from './webhook-event.response.js';
 import { WebhookEndpointsService } from './webhook-endpoints.service.js';
@@ -18,14 +19,20 @@ export interface WebhookEndpointResponse {
   updated_at: string;
 }
 
+@ApiTags('Webhook endpoint')
 @Controller('v1/merchant/webhook-endpoint')
 export class WebhookEndpointsController {
   constructor(private readonly endpoints: WebhookEndpointsService) {}
 
+  @ApiOperation({
+    summary: 'Set your webhook URL',
+    description:
+      'The signing secret is in the answer only when it is issued: the first time, and when rotate_secret is true. Keep it to verify deliveries.',
+  })
   @Put()
   async save(
     @CurrentMerchant() merchantId: string,
-    @Body(new ZodValidationPipe(webhookEndpointRequestSchema)) body: WebhookEndpointRequest,
+    @ValidBody(webhookEndpointRequestSchema) body: WebhookEndpointRequest,
   ): Promise<WebhookEndpointResponse> {
     try {
       const { endpoint, secret } = await this.endpoints.save(
@@ -48,6 +55,7 @@ export class WebhookEndpointsController {
     }
   }
 
+  @ApiOperation({ summary: 'Get your webhook URL' })
   @Get()
   async get(@CurrentMerchant() merchantId: string): Promise<WebhookEndpointResponse> {
     const endpoint = await this.endpoints.findForMerchant(merchantId);
@@ -62,6 +70,7 @@ export class WebhookEndpointsController {
    * their endpoint working before real payments depend on it. Follow it at GET
    * /v1/outbox/events/:id.
    */
+  @ApiOperation({ summary: 'Send a webhook.test event to your endpoint' })
   @Post('test')
   @HttpCode(202)
   async sendTest(@CurrentMerchant() merchantId: string): Promise<WebhookEventResponse> {

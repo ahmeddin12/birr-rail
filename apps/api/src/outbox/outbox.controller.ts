@@ -1,4 +1,5 @@
-import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError } from '../errors/api-error.js';
@@ -12,7 +13,7 @@ import {
   toPage,
 } from '../pagination/cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { ValidQuery } from '../validation/valid-params.js';
 import { OutboxQueueService } from './outbox-queue.service.js';
 import {
   type WebhookEventResponse,
@@ -44,6 +45,7 @@ export interface RetryResponse {
   status: 'pending';
 }
 
+@ApiTags('Webhook events')
 @Controller('v1/outbox')
 export class OutboxController {
   constructor(
@@ -55,7 +57,7 @@ export class OutboxController {
   @Get('events')
   async list(
     @CurrentMerchant() merchantId: string,
-    @Query(new ZodValidationPipe(listEventsQuerySchema)) query: ListEventsQuery,
+    @ValidQuery(listEventsQuerySchema) query: ListEventsQuery,
   ): Promise<Page<WebhookEventResponse>> {
     const cursor = query.cursor === undefined ? null : decodeCursor(query.cursor);
     const status: Prisma.OutboxEventWhereInput =

@@ -1,4 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentMerchant } from '../auth/authenticated-request.js';
 import { ApiError } from '../errors/api-error.js';
@@ -48,6 +49,7 @@ const paymentIdSchema = z.uuid();
  * What happened to one payment, for the Console's payment page. Each list belongs to the
  * payment and stays short, so it comes whole (up to CAPPED_LIST_MAX) without a cursor.
  */
+@ApiTags('Payments')
 @Controller('v1/payments/:id')
 export class PaymentActivityController {
   constructor(

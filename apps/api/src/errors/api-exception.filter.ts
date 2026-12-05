@@ -13,7 +13,8 @@ import { ApiError, type ApiErrorType, toErrorBody } from './api-error.js';
 const GENERIC_SERVER_ERROR =
   'An unexpected error occurred. Quote the request_id when reporting it.';
 
-const HTTP_STATUS_ERRORS: Partial<Record<number, { type: ApiErrorType; code: string }>> = {
+/** Codes for HTTP errors Nest raises itself, such as an unknown route. Others get http_<status>. */
+export const HTTP_STATUS_ERRORS: Partial<Record<number, { type: ApiErrorType; code: string }>> = {
   [HttpStatus.BAD_REQUEST]: { type: 'invalid_request_error', code: 'bad_request' },
   [HttpStatus.UNAUTHORIZED]: { type: 'authentication_error', code: 'unauthorized' },
   [HttpStatus.NOT_FOUND]: { type: 'not_found_error', code: 'not_found' },
