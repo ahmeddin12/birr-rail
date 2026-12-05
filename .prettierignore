@@ -6,3 +6,5 @@ pnpm-lock.yaml
 **/.next
 **/next-env.d.ts
 **/migrations
+**/playwright-report
+**/test-results

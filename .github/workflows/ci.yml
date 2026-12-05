@@ -16,7 +16,7 @@ jobs:
   verify:
     name: Format, lint, typecheck, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -48,3 +48,7 @@ jobs:
       - run: pnpm test
       - run: pnpm test:e2e
       - run: pnpm build
+      - name: Install Chromium for the Console smoke test
+        run: pnpm --filter @birr-rail/dashboard exec playwright install --with-deps chromium
+      - name: Console smoke test (sign in, find a failed payment, retry its webhook)
+        run: pnpm --filter @birr-rail/dashboard test:smoke

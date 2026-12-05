@@ -13,6 +13,8 @@ export default defineConfig(
       '**/.turbo/**',
       '**/.next/**',
       '**/next-env.d.ts',
+      '**/playwright-report/**',
+      '**/test-results/**',
     ],
   },
   eslint.configs.recommended,

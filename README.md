@@ -8,7 +8,7 @@ Birr Rail is a payment orchestration layer: one API in front of Ethiopian paymen
 
 ## Status
 
-**Phase 5: ledger, refunds, jobs and reconciliation.** Built: merchants and API keys, idempotent payments, provider webhooks processed by a worker, signed outbound webhooks through a transactional outbox, a double-entry ledger enforced by the database, partial refunds, scheduled jobs (expiry, stuck payments, pending refunds, cleanup) and reconciliation against the provider. The Chapa adapter is written against Chapa's documentation and official SDKs but not yet confirmed with a real test account. Not built yet: the Console dashboard, the SDK and the demo shop. See [Roadmap](#roadmap).
+**Phase 6: the Birr Rail Console.** Built: merchants and API keys, idempotent payments, provider webhooks processed by a worker, signed outbound webhooks through a transactional outbox, a double-entry ledger enforced by the database, partial refunds, scheduled jobs (expiry, stuck payments, pending refunds, cleanup), reconciliation against the provider, and the Console: a dashboard where a merchant signs in with an API key, sees what happened to any payment and why, retries undelivered webhooks, reads reconciliation results and manages keys and the webhook endpoint. The Chapa adapter is written against Chapa's documentation and official SDKs but not yet confirmed with a real test account. Not built yet: the SDK and the demo shop. See [Roadmap](#roadmap).
 
 ## What it is meant to demonstrate
 
@@ -37,28 +37,31 @@ Try a payment: create a merchant with `pnpm build && pnpm merchant:create "My Sh
 
 Check it is running: `GET /health` (liveness) and `GET /ready` (database reachable).
 
+Open the Console: copy `apps/dashboard/.env.example` to `apps/dashboard/.env.local` and point `BIRRRAIL_API_URL` at the API, then `pnpm dev` serves it on http://localhost:3100 too. Sign in with an API key. For something to look at, `pnpm --filter @birr-rail/api console:seed` creates a merchant with a declined payment whose webhook could not be delivered, and prints its key.
+
 The `payments_test` database is created by an init script that only runs on an empty volume. If Postgres was started before that script existed, reset local data with `docker compose -f infra/docker-compose.yml down -v`. This deletes all local data.
 
 ## Commands
 
-| Command           | What it does                                              |
-| ----------------- | --------------------------------------------------------- |
-| `pnpm dev`        | Run the API in watch mode                                 |
-| `pnpm dev:worker` | Run the webhook worker; restarts when `pnpm dev` rebuilds |
-| `pnpm build`      | Build all packages                                        |
-| `pnpm lint`       | ESLint with type-aware rules                              |
-| `pnpm typecheck`  | TypeScript in strict mode, no emit                        |
-| `pnpm test`       | Unit tests (Vitest)                                       |
-| `pnpm test:e2e`   | End-to-end tests (Vitest + Supertest, real Postgres)      |
-| `pnpm format`     | Format with Prettier (`format:check` in CI)               |
-| `pnpm infra:up`   | Start Postgres and Redis and wait until they are healthy  |
-| `pnpm infra:down` | Stop them (data is kept in Docker volumes)                |
+| Command                                         | What it does                                                          |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `pnpm dev`                                      | Run the API in watch mode                                             |
+| `pnpm dev:worker`                               | Run the webhook worker; restarts when `pnpm dev` rebuilds             |
+| `pnpm build`                                    | Build all packages                                                    |
+| `pnpm lint`                                     | ESLint with type-aware rules                                          |
+| `pnpm typecheck`                                | TypeScript in strict mode, no emit                                    |
+| `pnpm test`                                     | Unit tests (Vitest)                                                   |
+| `pnpm test:e2e`                                 | End-to-end tests (Vitest + Supertest, real Postgres)                  |
+| `pnpm --filter @birr-rail/dashboard test:smoke` | Console smoke test in a real browser (Playwright), after `pnpm build` |
+| `pnpm format`                                   | Format with Prettier (`format:check` in CI)                           |
+| `pnpm infra:up`                                 | Start Postgres and Redis and wait until they are healthy              |
+| `pnpm infra:down`                               | Stop them (data is kept in Docker volumes)                            |
 
 ## Repository layout
 
 ```
 apps/api            NestJS API and worker (Prisma, Postgres)
-apps/dashboard      Birr Rail Console (Next.js), planned
+apps/dashboard      Birr Rail Console (Next.js)
 apps/demo-shop      Example merchant integration, planned
 packages/shared     Shared types, zod schemas, money helpers
 packages/provider-kit  PaymentProvider interface, Birr Rail Sandbox and Chapa adapters
@@ -75,7 +78,7 @@ docs/               Decisions, architecture and runbook
 3. Inbound webhooks and Chapa adapter, test mode (done; Chapa unconfirmed against a test account)
 4. Transactional outbox and outbound merchant webhooks (done)
 5. Ledger, refunds, expiry, reconciliation (done)
-6. Birr Rail Console dashboard
+6. Birr Rail Console dashboard (done)
 7. SDK, OpenAPI docs, demo shop
 8. Hardening, load tests and sandbox deployment
 

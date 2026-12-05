@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "vitest run --config vitest.config.e2e.ts",
-    "merchant:create": "node --enable-source-maps dist/cli/create-merchant.js"
+    "merchant:create": "node --enable-source-maps dist/cli/create-merchant.js",
+    "console:seed": "node --enable-source-maps dist/cli/seed-console-demo.js"
   },
   "dependencies": {
     "@birr-rail/provider-kit": "workspace:*",
