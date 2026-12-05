@@ -1,5 +1,8 @@
+import type { Page } from '@birr-rail/shared';
 import { z } from 'zod';
 import { ApiError } from '../errors/api-error.js';
+
+export type { Page };
 
 /**
  * Cursor (keyset) pagination: newest first, ordered by (timestamp, id). A cursor names the last
@@ -18,14 +21,6 @@ export type PageQuery = z.output<typeof pageQuerySchema>;
 export interface Cursor {
   at: Date;
   id: string;
-}
-
-export interface Page<T> {
-  object: 'list';
-  data: T[];
-  has_more: boolean;
-  /** Pass as ?cursor= for the next page. Null on the last page. */
-  next_cursor: string | null;
 }
 
 const cursorBody = z.tuple([z.iso.datetime(), z.uuid()]);

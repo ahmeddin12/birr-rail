@@ -1,11 +1,6 @@
-export type ApiErrorType =
-  | 'invalid_request_error'
-  | 'authentication_error'
-  /** Authenticated, but this credential may not do this. */
-  | 'permission_error'
-  | 'not_found_error'
-  | 'idempotency_error'
-  | 'api_error';
+import type { ApiErrorBody, ApiErrorType } from '@birr-rail/shared';
+
+export type { ApiErrorBody, ApiErrorType };
 
 /** Details are structured data for the client. Never put secrets or raw input values in them. */
 export type ApiErrorDetails = Record<string, unknown>;
@@ -24,17 +19,6 @@ export class ApiError extends Error {
     super(message);
     this.name = 'ApiError';
   }
-}
-
-/** The body of every error response. */
-export interface ApiErrorBody {
-  error: {
-    type: ApiErrorType;
-    code: string;
-    message: string;
-    request_id: string;
-    details: ApiErrorDetails | null;
-  };
 }
 
 /** Used by the exception filter and by stored idempotent responses, so both have the same shape. */

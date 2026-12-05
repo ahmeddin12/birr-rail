@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { z } from 'zod';
+import type { CreateRefundParams } from './api-types.js';
 import { createRefundRequestSchema } from './refunds.js';
 
 describe('createRefundRequestSchema', () => {
@@ -22,5 +24,11 @@ describe('createRefundRequestSchema', () => {
     ['an unknown field', { amount: 100 }],
   ])('rejects %s', (_case, body) => {
     expect(createRefundRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('CreateRefundParams', () => {
+  it('is exactly what the schema accepts', () => {
+    expectTypeOf<CreateRefundParams>().toEqualTypeOf<z.input<typeof createRefundRequestSchema>>();
   });
 });

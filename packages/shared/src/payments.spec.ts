@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { z } from 'zod';
+import type { CreatePaymentParams } from './api-types.js';
 import { createPaymentRequestSchema } from './payments.js';
 
 describe('createPaymentRequestSchema', () => {
@@ -46,5 +48,11 @@ describe('createPaymentRequestSchema', () => {
     ],
   ])('rejects %s', (_label, body) => {
     expect(createPaymentRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('CreatePaymentParams', () => {
+  it('is exactly what the schema accepts, so clients and the API cannot drift apart', () => {
+    expectTypeOf<CreatePaymentParams>().toEqualTypeOf<z.input<typeof createPaymentRequestSchema>>();
   });
 });

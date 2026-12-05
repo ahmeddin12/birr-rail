@@ -1,14 +1,17 @@
-// The API's response shapes the Console reads, mirrored from apps/api. Amounts are integer santim.
+// The API's response shapes the Console reads. Amounts are integer santim. The public objects
+// come from the contract the API itself is typed against; the Console-only ones below are
+// mirrored from apps/api.
 
-export interface ApiErrorBody {
-  error: {
-    type: string;
-    code: string;
-    message: string;
-    request_id: string;
-    details: Record<string, unknown> | null;
-  };
-}
+export {
+  type ApiErrorBody,
+  PAYMENT_STATUSES,
+  type Page,
+  type Payment,
+  type PaymentStatus,
+  type Refund,
+} from '@birr-rail/shared/api-types';
+
+import type { PaymentStatus } from '@birr-rail/shared/api-types';
 
 export interface Merchant {
   id: string;
@@ -24,34 +27,6 @@ export interface ConsoleSession {
   merchant: Merchant;
 }
 
-export type PaymentStatus = 'created' | 'pending' | 'succeeded' | 'failed' | 'expired' | 'refunded';
-
-export const PAYMENT_STATUSES: readonly PaymentStatus[] = [
-  'created',
-  'pending',
-  'succeeded',
-  'failed',
-  'expired',
-  'refunded',
-];
-
-export interface Payment {
-  id: string;
-  object: 'payment';
-  status: PaymentStatus;
-  amount_minor: number;
-  currency: 'ETB';
-  provider: string;
-  provider_ref: string | null;
-  merchant_reference: string | null;
-  checkout_url: string | null;
-  return_url: string | null;
-  metadata: Record<string, string | number | boolean | null>;
-  expires_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 /** GET /v1/payments filters. Times carry a zone; created_to is exclusive. */
 export interface PaymentQuery {
   status?: string;
@@ -59,14 +34,6 @@ export interface PaymentQuery {
   created_to?: string;
   merchant_reference?: string;
   cursor?: string;
-}
-
-/** A cursor page: pass next_cursor back as ?cursor= for the next one. */
-export interface Page<T> {
-  object: 'list';
-  data: T[];
-  has_more: boolean;
-  next_cursor: string | null;
 }
 
 /** A short list that belongs to one resource, returned whole up to the API's cap. */
@@ -122,19 +89,6 @@ export interface WebhookEvent {
   created_at: string;
   finished_at: string | null;
   deliveries: DeliveryAttempt[];
-}
-
-export interface Refund {
-  id: string;
-  object: 'refund';
-  payment_id: string;
-  status: 'pending' | 'succeeded' | 'failed';
-  amount_minor: number;
-  currency: 'ETB';
-  reason: string | null;
-  failure_code: string | null;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface ReconciliationRun {

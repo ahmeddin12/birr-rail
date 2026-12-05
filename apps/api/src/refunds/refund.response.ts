@@ -1,20 +1,8 @@
-import { amountMinorFromDb } from '@birr-rail/shared';
+import { amountMinorFromDb, type Refund as RefundResponse } from '@birr-rail/shared';
 import type { Refund } from '../generated/prisma/client.js';
-import type { RefundStatus } from '../generated/prisma/enums.js';
 
 /** The public API representation of a refund. */
-export interface RefundResponse {
-  id: string;
-  object: 'refund';
-  payment_id: string;
-  status: RefundStatus;
-  amount_minor: number;
-  currency: 'ETB';
-  reason: string | null;
-  failure_code: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type { RefundResponse };
 
 export function toRefundResponse(refund: Refund): RefundResponse {
   return {
