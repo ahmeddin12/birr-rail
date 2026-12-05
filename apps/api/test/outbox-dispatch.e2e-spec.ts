@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { verifyTimestamped } from '@birr-rail/provider-kit';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiErrorBody } from '../src/errors/api-error.js';
 import { OutboxDispatcher } from '../src/outbox/outbox-dispatcher.js';
 import type { WebhookEventBody } from '../src/outbox/outbox-event.js';
@@ -278,6 +278,14 @@ describe('Outbox dispatch (development mode: deliveries to a local receiver)', (
   });
 
   describe('concurrency and crashes', () => {
+    // Earlier tests leave events waiting for a retry a few seconds away. One coming due in the
+    // middle of a test here would be claimed instead of the test's own event: retire them first.
+    beforeEach(async () => {
+      await prisma.$executeRaw`
+        UPDATE outbox_events SET status = 'no_endpoint', finished_at = now()
+        WHERE status = 'pending'`;
+    });
+
     // The Phase 4 headline: many dispatchers, one delivery per event.
     it.each(rounds)(
       'round %i: 10 dispatchers at once deliver each event exactly once',
