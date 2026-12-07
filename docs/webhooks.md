@@ -114,5 +114,8 @@ Delivery is **at least once**. If Birr Rail cannot tell whether a delivery arriv
 
 - **Dedupe on the event id.** Record each handled id, with a unique constraint, in the same database transaction as the work it triggers. A repeat then changes nothing.
 - **Do not trust the order.** A retried older event can arrive after a newer one: `payment.pending` after `payment.succeeded`, for example. Before acting on a payment, read it as it is now with `payments.retrieve` (`GET /v1/payments/{id}`), and act on that.
+- **Never move backwards.** Two handlers can read the payment at different moments and finish in either order. A payment's status only ever moves forward: `created`, then `pending`, then one of `succeeded`, `failed` or `expired`, and a `succeeded` payment may become `refunded`. So in the transaction that updates your order, lock the order's row and apply a status only if it is further along than the one you hold. Do not compare timestamps for this: the status order needs no clock.
+
+The [demo shop](../apps/demo-shop/README.md) does all three, in `src/lib/orders.ts` and `src/lib/webhook.ts`.
 
 The Sandbox provider can also send _Birr Rail_ duplicate and out-of-order webhooks ([Testing](testing.md)). Birr Rail absorbs those: a payment changes status once, and you get one event per change.

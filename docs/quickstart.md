@@ -78,7 +78,7 @@ Run it again: you get the same payment back, not a second one, because the Idemp
 
 ## 4. Send the customer to checkout
 
-Open the `checkout_url` in a browser. This is the Sandbox's stand-in for a provider's payment page. Press **Pay**. It sends you on to the `return_url`, which nothing serves yet; that is fine.
+Open the `checkout_url` in a browser. This is the Sandbox's stand-in for a provider's payment page. Press **Pay**. It confirms the payment and links back to your `return_url`, which nothing serves yet; that is fine.
 
 In a web app, you would redirect instead: `response.redirect(303, payment.checkout_url)`.
 
