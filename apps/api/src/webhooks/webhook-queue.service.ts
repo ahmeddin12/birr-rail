@@ -15,6 +15,8 @@ export interface ClaimedEvent {
    * so a worker whose lease ran out can tell that another worker has taken over.
    */
   attempts: number;
+  /** The request that delivered the webhook, for the worker's log lines. */
+  requestId: string | null;
 }
 
 export type FailResult = 'retry' | 'dead' | 'superseded';
@@ -52,7 +54,8 @@ export class WebhookQueueService {
       FROM due
       WHERE event.id = due.id
       RETURNING event.id, event.provider, event.provider_event_id AS "providerEventId",
-                event.event_type AS "eventType", event.tx_ref AS "txRef", event.attempts`;
+                event.event_type AS "eventType", event.tx_ref AS "txRef", event.attempts,
+                event.request_id AS "requestId"`;
   }
 
   /**

@@ -10,6 +10,7 @@ import { type Cursor, afterCursor } from '../pagination/cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
 import { canTransition } from './payment-state.js';
+import { setWorkPayment } from '../logging/work-context.js';
 
 export type TransitionResult =
   | { outcome: 'applied'; from: PaymentStatus; to: PaymentStatus; version: number }
@@ -91,6 +92,7 @@ export class PaymentsService {
         expiresAt: new Date(Date.now() + this.env.BIRRRAIL_PAYMENT_TTL_MINUTES * 60_000),
       },
     });
+    setWorkPayment(payment.id);
 
     let result: CreatePaymentResult;
     try {

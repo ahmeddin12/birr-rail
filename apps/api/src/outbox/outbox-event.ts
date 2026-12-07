@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { WebhookEvent, WebhookTestObject } from '@birr-rail/shared';
 import type { Payment, Prisma, Refund } from '../generated/prisma/client.js';
+import { workContext } from '../logging/work-context.js';
 import { toPaymentResponse } from '../payments/payment.response.js';
 import { toRefundResponse } from '../refunds/refund.response.js';
 
@@ -27,6 +28,8 @@ function outboxEvent(
     paymentId,
     type: body.type,
     payload: body as unknown as Prisma.InputJsonValue,
+    // The request or job run that caused it, so its delivery logs under the same id.
+    requestId: workContext()?.requestId ?? null,
   };
 }
 

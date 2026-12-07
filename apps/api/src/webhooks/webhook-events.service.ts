@@ -1,5 +1,6 @@
 import type { ParsedWebhook } from '@birr-rail/provider-kit';
 import { Injectable } from '@nestjs/common';
+import { workContext } from '../logging/work-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
@@ -25,6 +26,7 @@ export class WebhookEventsService {
           eventType: event.eventType,
           txRef: event.txRef,
           rawBody: new Uint8Array(rawBody),
+          requestId: workContext()?.requestId ?? null,
         },
       ],
       skipDuplicates: true,

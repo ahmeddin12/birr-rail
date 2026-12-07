@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
+import { ERROR_REPORTER, type ErrorReporter } from '../errors/error-reporter.js';
+import { runWithWorkContext } from '../logging/work-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PollingLoop } from '../queue/polling-loop.js';
 import { describeError } from '../webhooks/webhook-queue.service.js';
@@ -26,8 +29,16 @@ export class JobScheduler implements OnApplicationShutdown {
     private readonly prisma: PrismaService,
     @Inject(SCHEDULED_JOBS) private readonly jobs: ScheduledJob[],
     @Inject(ENV) env: Env,
+    @Inject(ERROR_REPORTER) private readonly reporter: ErrorReporter,
   ) {
-    this.loop = new PollingLoop(() => this.runDue(), env.BIRRRAIL_WORKER_POLL_MS, this.logger);
+    this.loop = new PollingLoop(
+      () => this.runDue(),
+      env.BIRRRAIL_WORKER_POLL_MS,
+      this.logger,
+      (error) => {
+        reporter.report(error);
+      },
+    );
   }
 
   start(): void {
@@ -48,7 +59,10 @@ export class JobScheduler implements OnApplicationShutdown {
     for (const job of this.jobs) {
       if (await this.tryAcquire(job.name, job.leaseSeconds)) {
         ran += 1;
-        await this.runHeld(job);
+        // A run is one piece of work: its log lines, and the events it writes, share an id.
+        await runWithWorkContext({ requestId: `job_${job.name}_${randomUUID()}` }, () =>
+          this.runHeld(job),
+        );
       }
     }
     return ran;
@@ -77,6 +91,7 @@ export class JobScheduler implements OnApplicationShutdown {
     } catch (error) {
       result = `failed: ${describeError(error)}`;
       this.logger.error({ job: job.name, error: describeError(error) }, 'Scheduled job failed');
+      this.reporter.report(error);
     }
     // The next run is due everySeconds from now, whichever worker takes it.
     await this.prisma.$executeRaw`

@@ -1,8 +1,10 @@
 import { signTimestamped } from '@birr-rail/provider-kit';
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
+import { ERROR_REPORTER, type ErrorReporter } from '../errors/error-reporter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PollingLoop } from '../queue/polling-loop.js';
+import { runWithWorkContext } from '../logging/work-context.js';
 import { describeError } from '../webhooks/webhook-queue.service.js';
 import { RESOLVER, type Resolver } from './destination-guard.js';
 import { type ClaimedOutboxEvent, OutboxQueueService } from './outbox-queue.service.js';
@@ -31,14 +33,30 @@ export class OutboxDispatcher implements OnApplicationShutdown {
     private readonly prisma: PrismaService,
     @Inject(ENV) private readonly env: Env,
     @Inject(RESOLVER) private readonly resolve: Resolver,
+    @Inject(ERROR_REPORTER) reporter: ErrorReporter,
   ) {
-    this.loop = new PollingLoop(() => this.runOnce(), env.BIRRRAIL_WORKER_POLL_MS, this.logger);
+    this.loop = new PollingLoop(
+      () => this.runOnce(),
+      env.BIRRRAIL_WORKER_POLL_MS,
+      this.logger,
+      (error) => {
+        reporter.report(error);
+      },
+    );
   }
 
   /** Claims one batch and delivers it. Returns how many events were claimed. */
   async runOnce(batchSize = BATCH_SIZE): Promise<number> {
     const events = await this.queue.claim(batchSize);
-    await Promise.all(events.map((event) => this.handle(event)));
+    // Each in the context of the request or job run that caused it.
+    await Promise.all(
+      events.map((event) =>
+        runWithWorkContext(
+          { requestId: event.requestId ?? undefined, paymentId: event.paymentId ?? undefined },
+          () => this.handle(event),
+        ),
+      ),
+    );
     return events.length;
   }
 

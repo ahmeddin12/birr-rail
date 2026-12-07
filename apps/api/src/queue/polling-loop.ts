@@ -13,6 +13,8 @@ export class PollingLoop {
     private readonly runOnce: () => Promise<number>,
     private readonly pollMs: number,
     private readonly logger: Logger,
+    /** Hears about every failed run, e.g. to report it. */
+    private readonly onError: (error: unknown) => void = () => undefined,
   ) {}
 
   start(): void {
@@ -38,6 +40,7 @@ export class PollingLoop {
           { error: error instanceof Error ? error.message : String(error) },
           'Polling run failed',
         );
+        this.onError(error);
       }
       if (found === 0) {
         await sleep(this.pollMs, undefined, { signal }).catch(() => undefined);

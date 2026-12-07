@@ -216,6 +216,9 @@ model ProviderWebhookEvent {
   /// What processing concluded, e.g. "applied", "unchanged", "payment_not_found".
   outcome         String?
   lastError       String?            @map("last_error")
+  /// The request that delivered it (req_…). The worker logs it, and the outbox events its
+  /// processing writes carry it on, so one id follows the work from webhook to merchant.
+  requestId       String?            @map("request_id")
   receivedAt      DateTime           @default(now()) @map("received_at") @db.Timestamptz(6)
   processedAt     DateTime?          @map("processed_at") @db.Timestamptz(6)
 
@@ -272,6 +275,8 @@ model OutboxEvent {
   availableAt DateTime          @default(now()) @map("available_at") @db.Timestamptz(6)
   lockedUntil DateTime?         @map("locked_until") @db.Timestamptz(6)
   lastError   String?           @map("last_error")
+  /// What caused it: the request (req_…) or scheduled job run (job_…). Logged with each delivery.
+  requestId   String?           @map("request_id")
   /// Millisecond precision: the paging cursor for the event list.
   createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When it stopped being pending: delivered, dead or no endpoint.

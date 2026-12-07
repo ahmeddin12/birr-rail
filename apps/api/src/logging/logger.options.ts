@@ -1,20 +1,19 @@
-import { randomUUID } from 'node:crypto';
 import type { Options } from 'pino-http';
 import type { Env } from '../config/env.js';
+import { REQUEST_ID_HEADER, assignRequestId, logContextFields } from './work-context.js';
 
-export const REQUEST_ID_HEADER = 'Request-Id';
+export { REQUEST_ID_HEADER };
 
-const PROBE_PATHS = new Set(['/health', '/ready']);
+// Probes and scrapes hit these every few seconds and would drown out real traffic.
+const PROBE_PATHS = new Set(['/health', '/ready', '/metrics']);
 
 export function buildPinoHttpOptions(env: Pick<Env, 'BIRRRAIL_LOG_LEVEL'>): Options {
   return {
     level: env.BIRRRAIL_LOG_LEVEL,
-    // Always generated here, never taken from the client, so log lines cannot be spoofed or collided.
-    genReqId: (_request, response) => {
-      const id = `req_${randomUUID()}`;
-      response.setHeader(REQUEST_ID_HEADER, id);
-      return id;
-    },
+    // Made by us, never taken from the client: see assignRequestId.
+    genReqId: (request, response) => assignRequestId(request, response),
+    // request_id and payment_id on every line, in the API and in the worker alike.
+    mixin: logContextFields,
     // API keys travel in Authorization; dashboard sessions in cookies. Neither may reach the logs.
     // Webhook signatures too: Chapa-Signature is the same value on every webhook, so a logged
     // copy is as good as the secret to anyone who trusts that header alone.
@@ -29,7 +28,6 @@ export function buildPinoHttpOptions(env: Pick<Env, 'BIRRRAIL_LOG_LEVEL'>): Opti
       ],
       censor: '[redacted]',
     },
-    // Orchestrator probes hit these every few seconds and would drown out real traffic.
     autoLogging: { ignore: (request) => PROBE_PATHS.has(request.url ?? '') },
   };
 }

@@ -13,6 +13,9 @@ export interface ClaimedOutboxEvent {
   payload: unknown;
   /** This claim's attempt number, and the fencing token for finishing it. */
   attempts: number;
+  paymentId: string | null;
+  /** The request or job run that caused the event, for the dispatcher's log lines. */
+  requestId: string | null;
 }
 
 const RETRY = { baseSeconds: 5, maxSeconds: 3_600 };
@@ -47,7 +50,7 @@ export class OutboxQueueService {
       FROM due
       WHERE event.id = due.id
       RETURNING event.id, event.merchant_id AS "merchantId", event.type, event.payload,
-                event.attempts`;
+                event.attempts, event.payment_id AS "paymentId", event.request_id AS "requestId"`;
   }
 
   /**

@@ -4,11 +4,13 @@ import {
   type ExceptionFilter,
   HttpException,
   HttpStatus,
+  Inject,
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { requestIdOf } from '../logging/request-id.js';
 import { ApiError, type ApiErrorType, toErrorBody } from './api-error.js';
+import { ERROR_REPORTER, type ErrorReporter } from './error-reporter.js';
 
 const GENERIC_SERVER_ERROR =
   'An unexpected error occurred. Quote the request_id when reporting it.';
@@ -26,6 +28,8 @@ export const HTTP_STATUS_ERRORS: Partial<Record<number, { type: ApiErrorType; co
 export class ApiExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiExceptionFilter.name);
 
+  constructor(@Inject(ERROR_REPORTER) private readonly reporter: ErrorReporter) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
@@ -34,6 +38,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     if (error.status >= 500 && !(exception instanceof ApiError)) {
       this.logger.error(exception);
+      this.reporter.report(exception);
     }
     for (const [name, value] of Object.entries(error.headers)) {
       response.setHeader(name, value);

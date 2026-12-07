@@ -105,7 +105,8 @@ describe('Scheduled jobs', () => {
       };
       return job;
     };
-    const schedulerFor = (jobs: ScheduledJob[]) => new JobScheduler(prisma, jobs, env);
+    const noReporter = { report: () => undefined, flush: () => Promise.resolve() };
+    const schedulerFor = (jobs: ScheduledJob[]) => new JobScheduler(prisma, jobs, env, noReporter);
 
     it.each(rounds)(
       'round %i: of 10 workers claiming a job at once, exactly one gets it',

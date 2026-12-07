@@ -63,6 +63,10 @@ const envSchema = z
     ),
     /** The "secret hash" from Chapa's dashboard webhook settings. Chapa signs webhooks with it. */
     BIRRRAIL_CHAPA_WEBHOOK_SECRET: optional(z.string().min(16)),
+    /** Bearer token for GET /metrics. Unset: the endpoint does not exist. */
+    BIRRRAIL_METRICS_TOKEN: optional(z.string().min(32)),
+    /** Sentry project DSN. Unset: no error leaves the server. */
+    BIRRRAIL_SENTRY_DSN: optional(z.url({ protocol: /^https$/ })),
   })
   .refine(
     (env) =>

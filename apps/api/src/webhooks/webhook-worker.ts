@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
+import { ERROR_REPORTER, type ErrorReporter } from '../errors/error-reporter.js';
+import { runWithWorkContext } from '../logging/work-context.js';
 import { PollingLoop } from '../queue/polling-loop.js';
 import { WebhookProcessor } from './webhook-processor.service.js';
 import { type ClaimedEvent, WebhookQueueService, describeError } from './webhook-queue.service.js';
@@ -19,15 +21,28 @@ export class WebhookWorker implements OnApplicationShutdown {
     private readonly queue: WebhookQueueService,
     private readonly processor: WebhookProcessor,
     @Inject(ENV) env: Env,
+    @Inject(ERROR_REPORTER) reporter: ErrorReporter,
   ) {
-    this.loop = new PollingLoop(() => this.runOnce(), env.BIRRRAIL_WORKER_POLL_MS, this.logger);
+    this.loop = new PollingLoop(
+      () => this.runOnce(),
+      env.BIRRRAIL_WORKER_POLL_MS,
+      this.logger,
+      (error) => {
+        reporter.report(error);
+      },
+    );
   }
 
   /** Claims one batch and processes it. Returns how many events were claimed. */
   async runOnce(batchSize = BATCH_SIZE): Promise<number> {
     const events = await this.queue.claim(batchSize);
     // In parallel: each event has its own lease, which a slow neighbour must not use up.
-    await Promise.all(events.map((event) => this.handle(event)));
+    // Each in the context of the request that delivered it, so its log lines carry that id.
+    await Promise.all(
+      events.map((event) =>
+        runWithWorkContext({ requestId: event.requestId ?? undefined }, () => this.handle(event)),
+      ),
+    );
     return events.length;
   }
 

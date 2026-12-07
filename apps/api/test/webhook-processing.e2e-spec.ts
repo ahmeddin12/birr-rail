@@ -114,6 +114,7 @@ describe('Webhook processing', () => {
       eventType: row.eventType,
       txRef: row.txRef,
       attempts: row.attempts,
+      requestId: row.requestId,
     };
   };
 

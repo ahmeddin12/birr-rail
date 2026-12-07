@@ -202,6 +202,30 @@ describe('parseEnv', () => {
       expect(env.BIRRRAIL_CHAPA_SECRET_KEY).toBeUndefined();
     });
   });
+
+  describe('operations', () => {
+    it('leave metrics and error tracking off unless configured', () => {
+      const env = parseEnv({ ...base, BIRRRAIL_METRICS_TOKEN: '', BIRRRAIL_SENTRY_DSN: '' });
+      expect(env.BIRRRAIL_METRICS_TOKEN).toBeUndefined();
+      expect(env.BIRRRAIL_SENTRY_DSN).toBeUndefined();
+    });
+
+    it('refuse a metrics token short enough to guess', () => {
+      expect(() => parseEnv({ ...base, BIRRRAIL_METRICS_TOKEN: 'short' })).toThrow(
+        /BIRRRAIL_METRICS_TOKEN/,
+      );
+    });
+
+    it('send errors to Sentry over https only', () => {
+      expect(() =>
+        parseEnv({ ...base, BIRRRAIL_SENTRY_DSN: 'http://key@sentry.example/1' }),
+      ).toThrow(/BIRRRAIL_SENTRY_DSN/);
+      expect(
+        parseEnv({ ...base, BIRRRAIL_SENTRY_DSN: 'https://key@sentry.example/1' })
+          .BIRRRAIL_SENTRY_DSN,
+      ).toBe('https://key@sentry.example/1');
+    });
+  });
 });
 
 function errorMessageOf(fn: () => unknown): string {

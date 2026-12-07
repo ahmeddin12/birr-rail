@@ -5,7 +5,9 @@ import { AuthModule } from './auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { ENV, type Env } from './config/env.js';
 import { ApiExceptionFilter } from './errors/api-exception.filter.js';
+import { ErrorsModule } from './errors/errors.module.js';
 import { HealthModule } from './health/health.module.js';
+import { MetricsModule } from './metrics/metrics.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { buildPinoHttpOptions } from './logging/logger.options.js';
@@ -20,6 +22,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
 @Module({
   imports: [
     ConfigModule,
+    ErrorsModule,
     LoggerModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ pinoHttp: buildPinoHttpOptions(env) }),
@@ -35,6 +38,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     OutboxModule,
     JobsModule,
     HealthModule,
+    MetricsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],
 })

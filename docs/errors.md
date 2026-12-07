@@ -89,6 +89,12 @@ These answer providers' webhooks to Birr Rail.
 | `webhook_payload_invalid`   | 400  | The body is not an event Birr Rail understands    |
 | `webhook_body_unreadable`   | 400  | The body was not sent as `application/json`       |
 
+### For whoever runs Birr Rail
+
+| Code                    | HTTP | Meaning                                                               |
+| ----------------------- | ---- | --------------------------------------------------------------------- |
+| `invalid_metrics_token` | 401  | `GET /metrics` needs `Authorization: Bearer <BIRRRAIL_METRICS_TOKEN>` |
+
 ## Errors the SDK adds
 
 When no answer comes back, there is no error body. The SDK throws a `ConnectionError` with `status` and `requestId` set to `null`:

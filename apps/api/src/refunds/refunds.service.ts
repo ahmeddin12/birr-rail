@@ -9,6 +9,7 @@ import { refundStatusEvent } from '../outbox/outbox-event.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaymentProviders } from '../providers/payment-providers.js';
+import { setWorkPayment } from '../logging/work-context.js';
 
 export type CreateRefundOutcome =
   /** Recorded: succeeded, failed (refused by the provider) or pending (answer not final yet). */
@@ -50,6 +51,7 @@ export class RefundsService {
     paymentId: string,
     request: CreateRefundRequest,
   ): Promise<CreateRefundOutcome> {
+    setWorkPayment(paymentId);
     const reserved = await this.prisma.$transaction(async (tx) => {
       const payment = await lockPayment(tx, paymentId, merchantId);
       if (payment === null) {

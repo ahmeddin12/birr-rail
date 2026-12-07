@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import type { WebhookEventStatus } from '../generated/prisma/enums.js';
+import { setWorkPayment } from '../logging/work-context.js';
 import { PaymentVerifier } from '../payments/payment-verifier.js';
 import { PaymentsService } from '../payments/payments.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -104,6 +105,7 @@ export class WebhookProcessor {
     if (payment === null) {
       return { kind: 'finish', outcome: 'payment_not_found' };
     }
+    setWorkPayment(payment.id);
 
     const verdict = await this.verifier.check(payment, { eventId: event.id });
     switch (verdict.kind) {
