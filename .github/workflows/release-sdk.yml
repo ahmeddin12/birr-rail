@@ -1,0 +1,49 @@
+name: Release SDK
+
+# Publishes @birr-rail/sdk to npm when a tag like sdk-v0.1.1 is pushed. Uses npm trusted
+# publishing: GitHub proves to npm which workflow is running (OIDC), so no npm token is stored
+# anywhere, and npm attaches provenance. The first version is published by hand, because the
+# trusted publisher is set up on the package's npm page: see packages/sdk/RELEASING.md.
+
+on:
+  push:
+    tags: ['sdk-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish @birr-rail/sdk
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # for npm trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          # A release builds from the lockfile alone, never from a cache.
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Build and test the SDK
+        run: pnpm turbo run build test --filter=@birr-rail/sdk
+      - name: Tag, version, CHANGELOG, npm and package contents agree
+        working-directory: packages/sdk
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/check-release.mjs "${TAG#sdk-v}"
+      - name: Publish
+        working-directory: packages/sdk
+        run: |
+          # Development dependencies name workspace packages that exist only in this repository.
+          npm pkg delete devDependencies
+          npm publish --access public --provenance

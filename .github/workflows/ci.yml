@@ -48,7 +48,9 @@ jobs:
       - run: pnpm test
       - run: pnpm test:e2e
       - run: pnpm build
-      - name: Install Chromium for the Console smoke test
+      - name: Install Chromium for the smoke tests
         run: pnpm --filter @birr-rail/dashboard exec playwright install --with-deps chromium
       - name: Console smoke test (sign in, find a failed payment, retry its webhook)
         run: pnpm --filter @birr-rail/dashboard test:smoke
+      - name: Demo shop smoke test (buy, pay, the worker delivers signed webhooks)
+        run: pnpm --filter @birr-rail/demo-shop test:smoke
