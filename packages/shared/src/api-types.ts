@@ -71,6 +71,8 @@ export const API_ERROR_TYPES = [
   'permission_error',
   'not_found_error',
   'idempotency_error',
+  // Too many requests: wait Retry-After seconds.
+  'rate_limit_error',
   'api_error',
 ] as const;
 

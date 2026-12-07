@@ -8,6 +8,7 @@ import {
   InvalidRequestError,
   NotFoundError,
   PermissionError,
+  RateLimitError,
   TimeoutError,
 } from './errors.js';
 import { API_KEY, PAYMENT, type Reply, apiError, json, scriptedFetch } from './test-fetch.js';
@@ -126,6 +127,15 @@ describe('Transport.request', () => {
       expect(delays).toEqual([1_000]);
     });
 
+    it('after being rate limited, waiting as long as Retry-After asks', async () => {
+      const { transport, delays } = setup([
+        apiError(429, 'rate_limit_error', 'rate_limited', { 'Retry-After': '2' }),
+        json(201, PAYMENT),
+      ]);
+      await expect(transport.request(CREATE)).resolves.toEqual(PAYMENT);
+      expect(delays).toEqual([2_000]);
+    });
+
     it('after a 5xx whose body is not JSON, such as a proxy error page', async () => {
       const { transport, sent } = setup([
         new Response('<html>Bad gateway</html>', {
@@ -137,6 +147,15 @@ describe('Transport.request', () => {
       await expect(transport.request(CREATE)).resolves.toEqual(PAYMENT);
       expect(sent).toHaveLength(2);
     });
+  });
+
+  it('throws a RateLimitError when the limit outlasts the retries', async () => {
+    const limited = () => apiError(429, 'rate_limit_error', 'rate_limited', { 'Retry-After': '1' });
+    const { transport, sent } = setup([limited(), limited(), limited()]);
+    const error = await failure(transport.request(CREATE));
+    expect(error).toBeInstanceOf(RateLimitError);
+    expect(error).toMatchObject({ status: 429, code: 'rate_limited' });
+    expect(sent).toHaveLength(3);
   });
 
   it('gives up after maxRetries and throws the last error, carrying the key to retry with later', async () => {

@@ -1,6 +1,7 @@
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ApiError } from '../errors/api-error.js';
+import { RateLimits, rateLimitedError } from '../rate-limit/rate-limits.js';
 import { ApiKeysService } from './api-keys.service.js';
 import type { AuthenticatedRequest } from './authenticated-request.js';
 import { parseBearerToken } from './api-key.js';
@@ -22,7 +23,15 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly apiKeys: ApiKeysService,
     private readonly sessions: ConsoleSessionsService,
+    private readonly limits: RateLimits,
   ) {}
+
+  /** Spends one of the merchant's requests, or refuses with how long to wait. */
+  private withinLimit(merchantId: string): true {
+    const result = this.limits.perMerchant.take(merchantId);
+    if (!result.allowed) throw rateLimitedError(result.retryAfterSeconds);
+    return true;
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, [
@@ -61,7 +70,7 @@ export class AuthGuard implements CanActivate {
         );
       }
       request.auth = { ...session, via: 'console_session' };
-      return true;
+      return this.withinLimit(session.merchantId);
     }
 
     const key = token === null ? null : await this.apiKeys.authenticate(token);
@@ -78,6 +87,6 @@ export class AuthGuard implements CanActivate {
     }
 
     request.auth = { ...key, via: 'api_key' };
-    return true;
+    return this.withinLimit(key.merchantId);
   }
 }

@@ -63,6 +63,17 @@ const envSchema = z
     ),
     /** The "secret hash" from Chapa's dashboard webhook settings. Chapa signs webhooks with it. */
     BIRRRAIL_CHAPA_WEBHOOK_SECRET: optional(z.string().min(16)),
+    /** Requests per minute from one client address, on everything but health checks and metrics. */
+    BIRRRAIL_RATE_LIMIT_PER_IP: z.coerce.number().int().min(1).max(1_000_000).default(600),
+    /** Console sign-in attempts per minute from one client address. */
+    BIRRRAIL_RATE_LIMIT_SIGN_IN_PER_IP: z.coerce.number().int().min(1).max(1_000_000).default(10),
+    /** Authenticated requests per minute for one merchant. */
+    BIRRRAIL_RATE_LIMIT_PER_MERCHANT: z.coerce.number().int().min(1).max(1_000_000).default(600),
+    /**
+     * How many proxies in front of the API to believe about the client's address
+     * (X-Forwarded-For). 0: none, so a client cannot claim another address to dodge a limit.
+     */
+    BIRRRAIL_TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     /** Bearer token for GET /metrics. Unset: the endpoint does not exist. */
     BIRRRAIL_METRICS_TOKEN: optional(z.string().min(32)),
     /** Sentry project DSN. Unset: no error leaves the server. */

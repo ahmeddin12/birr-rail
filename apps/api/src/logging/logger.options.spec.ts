@@ -61,6 +61,20 @@ describe('pino-http options', () => {
     expect(lines.join('')).not.toContain('must-not-be-logged');
   });
 
+  it('masks customers’ emails and phone numbers in the logged URL', async () => {
+    const { lines } = await logOneRequest(
+      '/v1/payments?merchant_reference=abebe%40example.com&status=failed',
+    );
+    await vi.waitFor(() => {
+      expect(lines).toHaveLength(1);
+    });
+    const output = lines.join('');
+    expect(output).not.toContain('abebe');
+    expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
+      req: { url: '/v1/payments?merchant_reference=a***%40example.com&status=failed' },
+    });
+  });
+
   it('generates a request id, returns it in the Request-Id header and logs it', async () => {
     const { response, lines } = await logOneRequest('/v1/payments');
     await vi.waitFor(() => {

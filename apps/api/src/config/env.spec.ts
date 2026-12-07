@@ -37,6 +37,11 @@ describe('parseEnv', () => {
       BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
       BIRRRAIL_WEBHOOK_SIGNING_KEY: SIGNING_KEY,
       BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: false,
+      BIRRRAIL_RATE_LIMIT_PER_IP: 600,
+      BIRRRAIL_RATE_LIMIT_SIGN_IN_PER_IP: 10,
+      BIRRRAIL_RATE_LIMIT_PER_MERCHANT: 600,
+      // Not behind any proxy unless told: X-Forwarded-For is ignored.
+      BIRRRAIL_TRUST_PROXY_HOPS: 0,
     });
   });
 

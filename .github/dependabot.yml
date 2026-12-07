@@ -1,0 +1,16 @@
+# Weekly update pull requests. Security alerts and security updates are switched on in the
+# repository's settings (Settings > Code security), not here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

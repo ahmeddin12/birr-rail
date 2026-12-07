@@ -54,6 +54,9 @@ export class NotFoundError extends BirrRailError {}
 /** The Idempotency-Key was reused with a different request, or is still in use. */
 export class IdempotencyError extends BirrRailError {}
 
+/** Too many requests. The SDK already waited and retried; slow down. */
+export class RateLimitError extends BirrRailError {}
+
 /** The API failed. Whether a create went through is unknown: retry with the same key. */
 export class ApiError extends BirrRailError {}
 
@@ -69,6 +72,7 @@ const ERROR_CLASSES: Record<ApiErrorType, typeof BirrRailError> = {
   permission_error: PermissionError,
   not_found_error: NotFoundError,
   idempotency_error: IdempotencyError,
+  rate_limit_error: RateLimitError,
   api_error: ApiError,
 };
 

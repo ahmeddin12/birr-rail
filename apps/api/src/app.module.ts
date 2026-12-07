@@ -8,6 +8,7 @@ import { ApiExceptionFilter } from './errors/api-exception.filter.js';
 import { ErrorsModule } from './errors/errors.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LedgerModule } from './ledger/ledger.module.js';
 import { buildPinoHttpOptions } from './logging/logger.options.js';
@@ -23,6 +24,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
   imports: [
     ConfigModule,
     ErrorsModule,
+    RateLimitModule,
     LoggerModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ pinoHttp: buildPinoHttpOptions(env) }),

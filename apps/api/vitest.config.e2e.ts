@@ -36,6 +36,13 @@ export default defineConfig({
       // Chapa stays off in e2e unless a test turns it on explicitly.
       BIRRRAIL_CHAPA_SECRET_KEY: '',
       BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',
+      // Tests fire many requests from one address; the rate-limit tests set low limits themselves.
+      BIRRRAIL_RATE_LIMIT_PER_IP: '1000000',
+      BIRRRAIL_RATE_LIMIT_SIGN_IN_PER_IP: '1000000',
+      BIRRRAIL_RATE_LIMIT_PER_MERCHANT: '1000000',
+      BIRRRAIL_TRUST_PROXY_HOPS: '0',
+      BIRRRAIL_METRICS_TOKEN: '',
+      BIRRRAIL_SENTRY_DSN: '',
     },
   },
 });

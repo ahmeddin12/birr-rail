@@ -8,6 +8,7 @@ export {
   InvalidRequestError,
   NotFoundError,
   PermissionError,
+  RateLimitError,
   TimeoutError,
 } from './errors.js';
 export type { CreateOptions, ListPaymentsParams } from './payments.js';

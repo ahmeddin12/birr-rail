@@ -99,7 +99,7 @@ Event types: `payment.pending`, `payment.succeeded`, `payment.failed`, `payment.
 
 ## Retries and idempotency
 
-The SDK retries network errors, timeouts, 5xx answers and a busy Idempotency-Key, up to `maxRetries` times (default 2) with backoff, always with the same key. It never retries an answer the API replayed for that key, or any 4xx.
+The SDK retries network errors, timeouts, 5xx answers, rate limits and a busy Idempotency-Key, up to `maxRetries` times (default 2) with backoff, always with the same key. It never retries an answer the API replayed for that key, or any other 4xx.
 
 Without an `idempotencyKey`, each `create` call makes a new one. Pass your own, such as your order id, and a retry after your own process restarts is safe too.
 
@@ -116,6 +116,7 @@ Every error is a `BirrRailError` with `status`, `type`, `code`, `message`, `requ
 | `PermissionError`     | The key is valid but may not do this                                |
 | `NotFoundError`       | No such object for your merchant account                            |
 | `IdempotencyError`    | The key was used with a different request, or is still in use       |
+| `RateLimitError`      | Too many requests, even after the SDK waited and retried: slow down |
 | `ApiError`            | The API failed; the outcome of a create is unknown                  |
 | `ConnectionError`     | No answer: the network failed. `TimeoutError` when it took too long |
 

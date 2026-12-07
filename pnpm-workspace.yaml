@@ -17,3 +17,13 @@ catalog:
   vite: ^8.0.0
   vitest: ^5.0.0
   zod: ^4.0.0
+
+# Patched releases of vulnerable transitive dependencies, until their parents update
+# (pnpm audit --prod). Each stays within its major version.
+overrides:
+  # Command injection on Windows (GHSA advisories, critical/high), via prisma > @prisma/dev.
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  # ReDoS in Schema.TemplateLiteral, via prisma > @prisma/config.
+  effect@<3.22.1: ^3.22.1
+  # Quadratic compile time and memory growth, via @sentry/node > @sentry/bundler-plugins.
+  minimatch@>=11.0.0 <11.0.8: ^11.0.8

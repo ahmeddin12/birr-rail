@@ -32,7 +32,7 @@ Keys are kept for 24 hours. After that, the same key is a new request. Retries b
 
 ## In the SDK
 
-`@birr-rail/sdk` sends a key on every create. Without one from you it makes a UUID per call, and reuses it on each of its own retries after a network error, a timeout, a 5xx or `idempotency_key_in_use`. It never retries a replayed answer or a 4xx.
+`@birr-rail/sdk` sends a key on every create. Without one from you it makes a UUID per call, and reuses it on each of its own retries after a network error, a timeout, a 5xx, a rate limit or `idempotency_key_in_use`. It never retries a replayed answer or any other 4xx.
 
 ```js
 await birrRail.payments.create({ amount_minor: 45_050 }, { idempotencyKey: 'order-1042' });

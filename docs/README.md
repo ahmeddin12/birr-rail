@@ -14,4 +14,4 @@ Start with the quickstart. The other pages explain what it glosses over.
 
 The full HTTP reference is generated from the code: a running API serves it at `/docs`, and the raw OpenAPI document at `/docs/openapi.json`. The TypeScript client is [`@birr-rail/sdk`](../packages/sdk/README.md).
 
-Design decisions and their trade-offs are in [DECISIONS.md](DECISIONS.md).
+How the sandbox is secured, item by item with the tests that prove it: [security.md](security.md). Design decisions and their trade-offs are in [DECISIONS.md](DECISIONS.md).

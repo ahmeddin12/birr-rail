@@ -1,5 +1,6 @@
 import type { Options } from 'pino-http';
 import type { Env } from '../config/env.js';
+import { maskContact, maskUrl } from './mask.js';
 import { REQUEST_ID_HEADER, assignRequestId, logContextFields } from './work-context.js';
 
 export { REQUEST_ID_HEADER };
@@ -28,6 +29,27 @@ export function buildPinoHttpOptions(env: Pick<Env, 'BIRRRAIL_LOG_LEVEL'>): Opti
       ],
       censor: '[redacted]',
     },
+    // Bodies are never logged; URLs are, and a query can carry a customer's email or phone.
+    serializers: { req: maskRequest },
     autoLogging: { ignore: (request) => PROBE_PATHS.has(request.url ?? '') },
+  };
+}
+
+/** The serialized request with contact details masked in its URL and parsed query. */
+function maskRequest(request: Record<string, unknown>): Record<string, unknown> {
+  const { url, query } = request;
+  return {
+    ...request,
+    ...(typeof url === 'string' ? { url: maskUrl(url) } : {}),
+    ...(typeof query === 'object' && query !== null
+      ? {
+          query: Object.fromEntries(
+            Object.entries(query).map(([name, value]) => [
+              name,
+              typeof value === 'string' ? maskContact(value) : value,
+            ]),
+          ),
+        }
+      : {}),
   };
 }

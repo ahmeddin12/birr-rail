@@ -33,41 +33,43 @@ The type groups codes by what you can do about them. The SDK throws one error cl
 | `permission_error`      | 403           | `PermissionError`     | Use a credential that may do this                           |
 | `not_found_error`       | 404           | `NotFoundError`       | Check the id. Other merchants' objects are not found either |
 | `idempotency_error`     | 409, 422      | `IdempotencyError`    | See [Idempotency](idempotency.md)                           |
+| `rate_limit_error`      | 429           | `RateLimitError`      | Wait as many seconds as `Retry-After` says; the SDK does    |
 | `api_error`             | 5xx           | `ApiError`            | Retry with the same Idempotency-Key; the outcome is unknown |
 
 ## Error codes
 
-| Code                             | HTTP | Meaning, and what to do                                                                                                      |
-| -------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `missing_api_key`                | 401  | No `Authorization: Bearer <key>` header                                                                                      |
-| `invalid_api_key`                | 401  | The key is unknown or revoked                                                                                                |
-| `validation_failed`              | 400  | A field is missing, has the wrong type or is out of range. `details.issues` lists each one, by path                          |
-| `bad_request`                    | 400  | The request could not be read at all, such as a body that is not valid JSON                                                  |
-| `payload_too_large`              | 413  | The body is too large                                                                                                        |
-| `invalid_cursor`                 | 400  | The `cursor` is not one the API gave you. Start again from the first page                                                    |
-| `idempotency_key_missing`        | 400  | A create needs an `Idempotency-Key` header                                                                                   |
-| `idempotency_key_invalid`        | 400  | The key must be 1 to 255 visible ASCII characters, without spaces                                                            |
-| `idempotency_key_in_use`         | 409  | A request with this key is still running. Wait for `Retry-After` and retry with the same key                                 |
-| `idempotency_key_reused`         | 422  | This key was used for a different request. Use a new key for a new operation                                                 |
-| `idempotent_request_interrupted` | 500  | An earlier request with this key stopped part-way; its outcome is unknown. Look the payment up before creating another       |
-| `provider_not_enabled`           | 400  | This Birr Rail does not offer that provider                                                                                  |
-| `provider_unavailable`           | 502  | The provider did not answer. The payment was recorded (`details.payment_id`) and is resolved automatically: check its status |
-| `payment_not_found`              | 404  | No such payment for your account                                                                                             |
-| `payment_not_refundable`         | 409  | Only a succeeded payment can be refunded                                                                                     |
-| `refund_exceeds_remaining`       | 400  | The refund is more than what is left to refund. `details.remaining_minor` says how much is left                              |
-| `webhook_url_rejected`           | 400  | Birr Rail will not send webhooks to that URL, such as a private address. `details.reason` says why                           |
-| `webhook_endpoint_not_found`     | 404  | You have not set a webhook URL yet                                                                                           |
-| `event_not_found`                | 404  | No such webhook event for your account                                                                                       |
-| `event_not_retryable`            | 409  | Only dead or undelivered events can be retried                                                                               |
-| `api_key_not_found`              | 404  | No such API key for your account                                                                                             |
-| `last_active_key`                | 409  | You cannot revoke your only active API key. Create another first                                                             |
-| `too_many_api_keys`              | 409  | At most `details.max_active_keys` active keys. Revoke one first                                                              |
-| `reconciliation_run_not_found`   | 404  | No such reconciliation run                                                                                                   |
-| `not_found`                      | 404  | No such route. Check the method and path                                                                                     |
-| `unauthorized`                   | 401  | Authentication failed in a way without a more specific code                                                                  |
-| `internal_error`                 | 500  | Birr Rail failed. Retry; quote `request_id` if it keeps happening                                                            |
-| `not_ready`                      | 503  | From `GET /ready`: the service cannot reach its database                                                                     |
-| `http_<status>`                  | any  | Any other HTTP error, such as `http_405`                                                                                     |
+| Code                             | HTTP | Meaning, and what to do                                                                                                                    |
+| -------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `missing_api_key`                | 401  | No `Authorization: Bearer <key>` header                                                                                                    |
+| `invalid_api_key`                | 401  | The key is unknown or revoked                                                                                                              |
+| `validation_failed`              | 400  | A field is missing, has the wrong type or is out of range. `details.issues` lists each one, by path                                        |
+| `bad_request`                    | 400  | The request could not be read at all, such as a body that is not valid JSON                                                                |
+| `payload_too_large`              | 413  | The body is too large                                                                                                                      |
+| `invalid_cursor`                 | 400  | The `cursor` is not one the API gave you. Start again from the first page                                                                  |
+| `idempotency_key_missing`        | 400  | A create needs an `Idempotency-Key` header                                                                                                 |
+| `idempotency_key_invalid`        | 400  | The key must be 1 to 255 visible ASCII characters, without spaces                                                                          |
+| `idempotency_key_in_use`         | 409  | A request with this key is still running. Wait for `Retry-After` and retry with the same key                                               |
+| `rate_limited`                   | 429  | Too many requests: from your address, Console sign-ins from your address, or for your account. `Retry-After` says how many seconds to wait |
+| `idempotency_key_reused`         | 422  | This key was used for a different request. Use a new key for a new operation                                                               |
+| `idempotent_request_interrupted` | 500  | An earlier request with this key stopped part-way; its outcome is unknown. Look the payment up before creating another                     |
+| `provider_not_enabled`           | 400  | This Birr Rail does not offer that provider                                                                                                |
+| `provider_unavailable`           | 502  | The provider did not answer. The payment was recorded (`details.payment_id`) and is resolved automatically: check its status               |
+| `payment_not_found`              | 404  | No such payment for your account                                                                                                           |
+| `payment_not_refundable`         | 409  | Only a succeeded payment can be refunded                                                                                                   |
+| `refund_exceeds_remaining`       | 400  | The refund is more than what is left to refund. `details.remaining_minor` says how much is left                                            |
+| `webhook_url_rejected`           | 400  | Birr Rail will not send webhooks to that URL, such as a private address. `details.reason` says why                                         |
+| `webhook_endpoint_not_found`     | 404  | You have not set a webhook URL yet                                                                                                         |
+| `event_not_found`                | 404  | No such webhook event for your account                                                                                                     |
+| `event_not_retryable`            | 409  | Only dead or undelivered events can be retried                                                                                             |
+| `api_key_not_found`              | 404  | No such API key for your account                                                                                                           |
+| `last_active_key`                | 409  | You cannot revoke your only active API key. Create another first                                                                           |
+| `too_many_api_keys`              | 409  | At most `details.max_active_keys` active keys. Revoke one first                                                                            |
+| `reconciliation_run_not_found`   | 404  | No such reconciliation run                                                                                                                 |
+| `not_found`                      | 404  | No such route. Check the method and path                                                                                                   |
+| `unauthorized`                   | 401  | Authentication failed in a way without a more specific code                                                                                |
+| `internal_error`                 | 500  | Birr Rail failed. Retry; quote `request_id` if it keeps happening                                                                          |
+| `not_ready`                      | 503  | From `GET /ready`: the service cannot reach its database                                                                                   |
+| `http_<status>`                  | any  | Any other HTTP error, such as `http_405`                                                                                                   |
 
 ### Birr Rail Console only
 

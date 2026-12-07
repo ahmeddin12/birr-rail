@@ -111,4 +111,5 @@ docs/               Developer guides and design decisions
 - API reference: a running API serves it at `/docs`, and the OpenAPI document at `/docs/openapi.json`
 - [packages/sdk](packages/sdk/README.md): the TypeScript client, and [how it is released](packages/sdk/RELEASING.md)
 - [apps/demo-shop](apps/demo-shop/README.md): the demo shop
+- [docs/security.md](docs/security.md): the security checklist, item by item, with the tests that prove it
 - [docs/DECISIONS.md](docs/DECISIONS.md): design decisions with options and trade-offs

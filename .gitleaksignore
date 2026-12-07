@@ -1,0 +1,6 @@
+# Findings checked by hand and known not to be secrets. Each line is one exact finding
+# (commit:file:rule:line), so the same value anywhere else, or a new one, is still reported.
+# Made-up test fixtures: a fake API key and fake webhook signing secrets.
+fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/test-fetch.ts:generic-api-key:67
+fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/webhooks.spec.ts:generic-api-key:7
+cfb83535371b4d8ae57404251705e698d4a14c08:packages/provider-kit/src/webhook-signature.spec.ts:generic-api-key:11
