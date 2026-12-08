@@ -1,0 +1,53 @@
+# after-fewer-queries: payments at 50/s for 90s
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:create_payments}
+    ✓ 'p(95)<5000' p(95)=1.48s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_payments}
+    ✓ 'count>0' count=4459
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9520    79.209726/s
+    checks_succeeded...: 100.00% 9520 out of 9520
+    checks_failed......: 0.00%   0 out of 9520
+
+    ✓ answered 201
+    ✓ a retry returns the first payment, not a new one
+
+    CUSTOM
+    first_creates....................: 4318   35.927268/s
+    replays..........................: 442    3.677594/s
+
+    HTTP
+    http_req_duration................: avg=369.47ms min=7.69ms med=119.51ms p(90)=1.23s p(95)=1.47s p(99)=1.9s  max=2.23s
+      { expected_response:true }.....: avg=369.47ms min=7.69ms med=119.51ms p(90)=1.23s p(95)=1.47s p(99)=1.9s  max=2.23s
+      { scenario:create_payments }...: avg=388.63ms min=7.69ms med=141.26ms p(90)=1.27s p(95)=1.48s p(99)=1.91s max=2.23s
+    http_req_failed..................: 0.00%  0 out of 4760
+    http_reqs........................: 4760   39.604863/s
+      { scenario:create_payments }...: 4459   37.100438/s
+
+    EXECUTION
+    dropped_iterations...............: 42     0.349455/s
+    iteration_duration...............: avg=370.39ms min=8.06ms med=120.76ms p(90)=1.23s p(95)=1.47s p(99)=1.9s  max=2.24s
+    iterations.......................: 4760   39.604863/s
+    vus..............................: 10     min=0         max=74 
+    vus_max..........................: 101    min=60        max=101
+
+    NETWORK
+    data_received....................: 4.8 MB 40 kB/s
+    data_sent........................: 1.4 MB 11 kB/s
+
+## Checked in the database
+Payments: 4318; keys whose answer names a payment: 4318, naming 4318 distinct payments; creates the clients saw: 4318
+Answers by status: 201 x4318
+OK: every payment came from exactly one key; no retry made a second one

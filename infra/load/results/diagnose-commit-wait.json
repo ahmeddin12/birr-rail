@@ -1,0 +1,180 @@
+{
+  "metrics": {
+    "http_req_receiving": {
+      "avg": 0.28529952629364697,
+      "min": 0.047106,
+      "med": 0.187624,
+      "p(90)": 0.33368129999999996,
+      "p(95)": 0.5333761499999998,
+      "p(99)": 2.6259699400000027,
+      "max": 18.023243
+    },
+    "http_req_waiting": {
+      "p(90)": 1135.435628,
+      "p(95)": 1418.4949824499984,
+      "p(99)": 2226.628127950001,
+      "max": 2615.817542,
+      "avg": 380.5289637524181,
+      "min": 9.201059,
+      "med": 123.9795995
+    },
+    "http_req_duration{scenario:create_payments}": {
+      "avg": 401.46641764034024,
+      "min": 9.425587,
+      "med": 145.997594,
+      "p(90)": 1163.6363012000002,
+      "p(95)": 1473.153744999999,
+      "p(99)": 2239.9032818,
+      "max": 2617.114607,
+      "thresholds": {
+        "p(95)<5000": false
+      }
+    },
+    "http_req_tls_handshaking": {
+      "avg": 0,
+      "min": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0
+    },
+    "vus": {
+      "min": 1,
+      "max": 86,
+      "value": 6
+    },
+    "dropped_iterations": {
+      "count": 46,
+      "rate": 0.38322876342199425
+    },
+    "http_req_connecting": {
+      "min": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 12.524055920000048,
+      "max": 112.35744,
+      "avg": 0.31104232456878406
+    },
+    "http_reqs{scenario:create_payments}": {
+      "count": 4457,
+      "rate": 37.13153475156148,
+      "thresholds": {
+        "count>0": false
+      }
+    },
+    "replays": {
+      "rate": 3.998908835707766,
+      "count": 480
+    },
+    "checks": {
+      "passes": 9508,
+      "fails": 0,
+      "thresholds": {
+        "rate>0.99": false
+      },
+      "value": 1
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 4754,
+      "thresholds": {
+        "rate<0.01": false
+      },
+      "value": 0
+    },
+    "http_req_blocked": {
+      "max": 112.603971,
+      "avg": 0.33760501745898114,
+      "min": 0.006,
+      "med": 0.011001,
+      "p(90)": 0.017102,
+      "p(95)": 0.04001599999999967,
+      "p(99)": 13.000204340000016
+    },
+    "http_req_duration{expected_response:true}": {
+      "max": 2617.114607,
+      "avg": 380.9459150006303,
+      "min": 9.425587,
+      "med": 124.342596,
+      "p(90)": 1135.8184973999998,
+      "p(95)": 1422.829892049997,
+      "p(99)": 2227.233050010001
+    },
+    "data_sent": {
+      "count": 1353447,
+      "rate": 11275.648264504518
+    },
+    "iteration_duration": {
+      "p(99)": 2233.519718690002,
+      "max": 2617.621471,
+      "avg": 382.16356080416506,
+      "min": 9.914065,
+      "med": 124.9616335,
+      "p(90)": 1136.5247775999999,
+      "p(95)": 1427.08844445
+    },
+    "http_reqs": {
+      "count": 4754,
+      "rate": 39.605859593655666
+    },
+    "iterations": {
+      "rate": 39.605859593655666,
+      "count": 4754
+    },
+    "first_creates": {
+      "count": 4274,
+      "rate": 35.6069507579479
+    },
+    "vus_max": {
+      "max": 102,
+      "value": 102,
+      "min": 60
+    },
+    "data_received": {
+      "rate": 39832.64771100074,
+      "count": 4781222
+    },
+    "http_req_sending": {
+      "p(95)": 0.20280599999999957,
+      "p(99)": 0.7614610100000065,
+      "max": 17.960756,
+      "avg": 0.1316517219183846,
+      "min": 0.023903,
+      "med": 0.0927125,
+      "p(90)": 0.142318
+    },
+    "http_req_duration": {
+      "max": 2617.114607,
+      "avg": 380.9459150006303,
+      "min": 9.425587,
+      "med": 124.342596,
+      "p(90)": 1135.8184973999998,
+      "p(95)": 1422.829892049997,
+      "p(99)": 2227.233050010001
+    }
+  },
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": {},
+    "checks": {
+      "answered 201": {
+        "name": "answered 201",
+        "path": "::answered 201",
+        "id": "be5fcc0c9a74de49f83b6265362b90ea",
+        "passes": 4754,
+        "fails": 0
+      },
+      "a retry returns the first payment, not a new one": {
+        "id": "3ae7b2b08703537394b7d6d7c796b949",
+        "passes": 4754,
+        "fails": 0,
+        "name": "a retry returns the first payment, not a new one",
+        "path": "::a retry returns the first payment, not a new one"
+      }
+    }
+  }
+}

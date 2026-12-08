@@ -1,0 +1,176 @@
+{
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": {},
+    "checks": {
+      "answered 201": {
+        "passes": 3001,
+        "fails": 0,
+        "name": "answered 201",
+        "path": "::answered 201",
+        "id": "be5fcc0c9a74de49f83b6265362b90ea"
+      },
+      "a retry returns the first payment, not a new one": {
+        "name": "a retry returns the first payment, not a new one",
+        "path": "::a retry returns the first payment, not a new one",
+        "id": "3ae7b2b08703537394b7d6d7c796b949",
+        "passes": 3001,
+        "fails": 0
+      }
+    }
+  },
+  "metrics": {
+    "http_req_sending": {
+      "med": 0.062108,
+      "p(90)": 0.139416,
+      "p(95)": 0.192328,
+      "p(99)": 0.311531,
+      "max": 3.690383,
+      "avg": 0.08179505498167257,
+      "min": 0.017302
+    },
+    "first_creates": {
+      "count": 2723,
+      "rate": 22.694047770222994
+    },
+    "iterations": {
+      "count": 3001,
+      "rate": 25.01095753156049
+    },
+    "iteration_duration": {
+      "p(95)": 81.166146,
+      "p(99)": 221.521496,
+      "max": 512.573734,
+      "avg": 42.30965430056648,
+      "min": 6.721543,
+      "med": 33.433184,
+      "p(90)": 63.503373
+    },
+    "vus": {
+      "value": 1,
+      "min": 0,
+      "max": 13
+    },
+    "http_req_duration{scenario:create_payments}": {
+      "avg": 41.115912151111075,
+      "min": 6.492518,
+      "med": 32.7320445,
+      "p(90)": 60.12488889999997,
+      "p(95)": 78.93549449999988,
+      "p(99)": 221.15484615999972,
+      "max": 510.775081,
+      "thresholds": {
+        "p(95)<5000": false
+      }
+    },
+    "http_req_tls_handshaking": {
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0,
+      "max": 0,
+      "avg": 0,
+      "min": 0
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 3001,
+      "thresholds": {
+        "rate<0.01": false
+      },
+      "value": 0
+    },
+    "http_req_duration{expected_response:true}": {
+      "med": 32.951344,
+      "p(90)": 62.850379,
+      "p(95)": 79.521958,
+      "p(99)": 221.143154,
+      "max": 510.775081,
+      "avg": 41.76669316794402,
+      "min": 6.492518
+    },
+    "data_sent": {
+      "count": 854280,
+      "rate": 7119.74701768127
+    },
+    "data_received": {
+      "count": 3017509,
+      "rate": 25148.54696771128
+    },
+    "http_req_connecting": {
+      "min": 0,
+      "med": 0,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 2.029331,
+      "max": 11.476807,
+      "avg": 0.049222208263912035
+    },
+    "http_req_blocked": {
+      "p(99)": 2.143344,
+      "max": 11.626125,
+      "avg": 0.06381850516494524,
+      "min": 0.0043,
+      "med": 0.008001,
+      "p(90)": 0.016702,
+      "p(95)": 0.025603
+    },
+    "checks": {
+      "passes": 6002,
+      "fails": 0,
+      "thresholds": {
+        "rate>0.99": false
+      },
+      "value": 1
+    },
+    "vus_max": {
+      "max": 60,
+      "value": 60,
+      "min": 60
+    },
+    "http_req_waiting": {
+      "max": 510.498054,
+      "avg": 41.50684426424529,
+      "min": 6.299097,
+      "med": 32.720356,
+      "p(90)": 62.452556,
+      "p(95)": 79.178988,
+      "p(99)": 220.893327
+    },
+    "replays": {
+      "count": 278,
+      "rate": 2.3169097613374925
+    },
+    "http_req_duration": {
+      "avg": 41.76669316794402,
+      "min": 6.492518,
+      "med": 32.951344,
+      "p(90)": 62.850379,
+      "p(95)": 79.521958,
+      "p(99)": 221.143154,
+      "max": 510.775081
+    },
+    "http_reqs{scenario:create_payments}": {
+      "count": 2700,
+      "rate": 22.502360991407304,
+      "thresholds": {
+        "count>0": false
+      }
+    },
+    "http_req_receiving": {
+      "p(90)": 0.249427,
+      "p(95)": 0.30523,
+      "p(99)": 0.688868,
+      "max": 2.674,
+      "avg": 0.17805384871709498,
+      "min": 0.052206,
+      "med": 0.151015
+    },
+    "http_reqs": {
+      "count": 3001,
+      "rate": 25.01095753156049
+    }
+  }
+}

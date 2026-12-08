@@ -74,7 +74,16 @@ describe('PaymentsService.transition against the real database', () => {
 
       const result = await payments.transition(payment.id, to, 'test');
 
-      expect(result).toEqual({ outcome: 'applied', from, to, version: 1 });
+      // The row it returns is the row as stored: every column, so none can go missing.
+      expect(result).toEqual({
+        outcome: 'applied',
+        from,
+        to,
+        version: 1,
+        payment: await app
+          .get(PrismaService)
+          .payment.findUniqueOrThrow({ where: { id: payment.id } }),
+      });
       expect(await stored(payment.id)).toEqual({
         status: to,
         version: 1,

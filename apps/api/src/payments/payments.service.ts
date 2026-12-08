@@ -13,15 +13,28 @@ import { canTransition } from './payment-state.js';
 import { setWorkPayment } from '../logging/work-context.js';
 
 export type TransitionResult =
-  | { outcome: 'applied'; from: PaymentStatus; to: PaymentStatus; version: number }
+  /** Done; `payment` is the row as the change left it. */
+  | {
+      outcome: 'applied';
+      from: PaymentStatus;
+      to: PaymentStatus;
+      version: number;
+      payment: Payment;
+    }
   /** Already in the requested status: a repeat, e.g. a redelivered webhook. Not an error. */
   | { outcome: 'unchanged'; current: PaymentStatus }
   /** The move is not allowed from the current status. Logged, never applied. */
   | { outcome: 'ignored'; current: PaymentStatus }
   | { outcome: 'not_found' };
 
-/** Provider data recorded together with a status change, so the merchant's event includes it. */
-export type PaymentChanges = Pick<Prisma.PaymentUpdateInput, 'providerRef' | 'checkoutUrl'>;
+/**
+ * Provider data recorded together with a status change, so the merchant's event includes it.
+ * Values are set, never cleared: leaving one out, or passing null, keeps what is stored.
+ */
+export interface PaymentChanges {
+  providerRef?: string | null;
+  checkoutUrl?: string | null;
+}
 
 export type CreatePaymentOutcome =
   /** The provider answered; the payment is now pending (checkout ready) or failed (refused). */
@@ -115,21 +128,31 @@ export class PaymentsService {
       return { kind: 'provider_unavailable', paymentId: payment.id };
     }
 
+    let transitioned: TransitionResult;
     if (result.kind === 'created') {
       const { providerRef, checkoutUrl } = result;
-      await this.prisma.$transaction((tx) =>
+      transitioned = await this.prisma.$transaction((tx) =>
         this.transitionWithin(tx, payment.id, 'pending', 'provider_checkout_created', {
           providerRef,
           checkoutUrl,
         }),
       );
     } else {
-      await this.transition(payment.id, 'failed', `provider_rejected:${result.code}`);
+      transitioned = await this.transition(
+        payment.id,
+        'failed',
+        `provider_rejected:${result.code}`,
+      );
     }
 
     return {
       kind: 'processed',
-      payment: await this.prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }),
+      // The transition already holds the row as it left it. Reading it again only if something
+      // else moved the payment first, which nothing should have this early.
+      payment:
+        transitioned.outcome === 'applied'
+          ? transitioned.payment
+          : await this.prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }),
     };
   }
 
@@ -175,14 +198,19 @@ export class PaymentsService {
     }
 
     const version = current.version + 1;
-    await tx.$executeRaw`
+    // One statement writes the change and returns the row, columns named as Prisma names them.
+    // (A test compares it with a fresh read, so a column added later cannot go missing here.)
+    const [payment] = await tx.$queryRaw<Payment[]>`
       UPDATE payments
-      SET status = ${to}::payment_status, version = ${version}, updated_at = now()
-      WHERE id = ${paymentId}::uuid`;
-    const payment =
-      Object.keys(changes).length > 0
-        ? await tx.payment.update({ where: { id: paymentId }, data: changes })
-        : await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+      SET status = ${to}::payment_status, version = ${version}, updated_at = now(),
+          provider_ref = coalesce(${changes.providerRef ?? null}::text, provider_ref),
+          checkout_url = coalesce(${changes.checkoutUrl ?? null}::text, checkout_url)
+      WHERE id = ${paymentId}::uuid
+      RETURNING id, merchant_id AS "merchantId", amount_minor AS "amountMinor", status, provider,
+        provider_ref AS "providerRef", merchant_reference AS "merchantReference",
+        checkout_url AS "checkoutUrl", return_url AS "returnUrl", metadata, version,
+        expires_at AS "expiresAt", created_at AS "createdAt", updated_at AS "updatedAt"`;
+    if (payment === undefined) throw new Error(`Payment ${paymentId} vanished under its row lock`);
     await tx.paymentEvent.create({
       data: { paymentId, fromStatus: current.status, toStatus: to, reason, version },
     });
@@ -193,6 +221,6 @@ export class PaymentsService {
       // Exactly once per payment: this transition applies once, and the posting key is unique.
       await this.ledger.post(tx, paymentCapturedPosting(payment));
     }
-    return { outcome: 'applied', from: current.status, to, version };
+    return { outcome: 'applied', from: current.status, to, version, payment };
   }
 }

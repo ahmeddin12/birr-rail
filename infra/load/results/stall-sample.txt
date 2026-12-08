@@ -1,0 +1,53 @@
+# stall-sample: payments at 50/s for 90s
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:create_payments}
+    ✓ 'p(95)<5000' p(95)=2.04s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_payments}
+    ✓ 'count>0' count=4437
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9476    78.940499/s
+    checks_succeeded...: 100.00% 9476 out of 9476
+    checks_failed......: 0.00%   0 out of 9476
+
+    ✓ answered 201
+    ✓ a retry returns the first payment, not a new one
+
+    CUSTOM
+    first_creates....................: 4290   35.738153/s
+    replays..........................: 448    3.732096/s
+
+    HTTP
+    http_req_duration................: avg=372.69ms min=6.87ms med=54.87ms p(90)=1.55s p(95)=1.99s p(99)=2.56s max=3.11s
+      { expected_response:true }.....: avg=372.69ms min=6.87ms med=54.87ms p(90)=1.55s p(95)=1.99s p(99)=2.56s max=3.11s
+      { scenario:create_payments }...: avg=394.39ms min=6.87ms med=56.84ms p(90)=1.61s p(95)=2.04s p(99)=2.57s max=3.11s
+    http_req_failed..................: 0.00%  0 out of 4738
+    http_reqs........................: 4738   39.47025/s
+      { scenario:create_payments }...: 4437   36.962747/s
+
+    EXECUTION
+    dropped_iterations...............: 63     0.524826/s
+    iteration_duration...............: avg=373.78ms min=7.15ms med=55.49ms p(90)=1.55s p(95)=2s    p(99)=2.58s max=3.12s
+    iterations.......................: 4738   39.47025/s
+    vus..............................: 5      min=0         max=106
+    vus_max..........................: 122    min=60        max=122
+
+    NETWORK
+    data_received....................: 4.8 MB 40 kB/s
+    data_sent........................: 1.3 MB 11 kB/s
+
+## Checked in the database
+Payments: 4290; keys whose answer names a payment: 4290, naming 4290 distinct payments; creates the clients saw: 4290
+Answers by status: 201 x4290
+OK: every payment came from exactly one key; no retry made a second one

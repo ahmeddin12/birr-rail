@@ -1,0 +1,40 @@
+# before-burst: webhooks
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1000    48.204194/s
+    checks_succeeded...: 100.00% 1000 out of 1000
+    checks_failed......: 0.00%   0 out of 1000
+
+    ✓ accepted (200)
+
+    HTTP
+    http_req_duration..............: avg=281.88ms min=6.62ms  med=275.96ms p(90)=512.35ms p(95)=748.18ms p(99)=1.01s max=1.12s
+      { expected_response:true }...: avg=281.88ms min=6.62ms  med=275.96ms p(90)=512.35ms p(95)=748.18ms p(99)=1.01s max=1.12s
+    http_req_failed................: 0.00%  0 out of 1400
+    http_reqs......................: 1400   67.485872/s
+
+    EXECUTION
+    iteration_duration.............: avg=387.84ms min=111.5ms med=317.3ms  p(90)=598.9ms  p(95)=776.51ms p(99)=1.16s max=1.25s
+    iterations.....................: 1000   48.204194/s
+    vus............................: 50     min=0         max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 887 kB 43 kB/s
+    data_sent......................: 534 kB 26 kB/s
+
+## Checked in the database
+Worker drained the queue 4.8 s after the burst ended
+Stored events: 800 of 1000 deliveries (duplicates are stored once); processed: 800
+Payments succeeded: 200 of 200; payment.succeeded announced: 200; ledger captures: 200
+OK: every payment moved once, announced once, posted once

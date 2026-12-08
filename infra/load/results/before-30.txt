@@ -1,0 +1,53 @@
+# before-30: payments at 30/s for 90s
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:create_payments}
+    ✓ 'p(95)<5000' p(95)=115.34ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_payments}
+    ✓ 'count>0' count=2701
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 6004    50.024157/s
+    checks_succeeded...: 100.00% 6004 out of 6004
+    checks_failed......: 0.00%   0 out of 6004
+
+    ✓ answered 201
+    ✓ a retry returns the first payment, not a new one
+
+    CUSTOM
+    first_creates....................: 2695   22.454214/s
+    replays..........................: 307    2.557864/s
+
+    HTTP
+    http_req_duration................: avg=58.21ms min=6.74ms med=42.74ms p(90)=87.04ms p(95)=111.97ms p(99)=436.78ms max=973.78ms
+      { expected_response:true }.....: avg=58.21ms min=6.74ms med=42.74ms p(90)=87.04ms p(95)=111.97ms p(99)=436.78ms max=973.78ms
+      { scenario:create_payments }...: avg=58.67ms min=6.74ms med=42.66ms p(90)=88.4ms  p(95)=115.34ms p(99)=463.87ms max=973.78ms
+    http_req_failed..................: 0.00%  0 out of 3002
+    http_reqs........................: 3002   25.012078/s
+      { scenario:create_payments }...: 2701   22.504205/s
+
+    EXECUTION
+    iteration_duration...............: avg=58.86ms min=7.02ms med=43.24ms p(90)=88.61ms p(95)=112.43ms p(99)=438.7ms  max=974.34ms
+    iterations.......................: 3002   25.012078/s
+    vus..............................: 1      min=0         max=17
+    vus_max..........................: 60     min=60        max=60
+
+    NETWORK
+    data_received....................: 3.0 MB 25 kB/s
+    data_sent........................: 855 kB 7.1 kB/s
+
+## Checked in the database
+Per request: 13.0 ms of API CPU. Per payment: 6.3 kB of write-ahead log, 4.98 row updates
+Payments: 2695; keys whose answer names a payment: 2695, naming 2695 distinct payments; creates the clients saw: 2695
+Answers by status: 201 x2695
+OK: every payment came from exactly one key; no retry made a second one

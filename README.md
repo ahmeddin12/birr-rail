@@ -112,4 +112,5 @@ docs/               Developer guides and design decisions
 - [packages/sdk](packages/sdk/README.md): the TypeScript client, and [how it is released](packages/sdk/RELEASING.md)
 - [apps/demo-shop](apps/demo-shop/README.md): the demo shop
 - [docs/security.md](docs/security.md): the security checklist, item by item, with the tests that prove it
+- [docs/load-testing.md](docs/load-testing.md): load test results, and how the bottleneck was found and fixed
 - [docs/DECISIONS.md](docs/DECISIONS.md): design decisions with options and trade-offs

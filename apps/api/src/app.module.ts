@@ -11,7 +11,7 @@ import { MetricsModule } from './metrics/metrics.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LedgerModule } from './ledger/ledger.module.js';
-import { buildPinoHttpOptions } from './logging/logger.options.js';
+import { buildLogDestination, buildPinoHttpOptions } from './logging/logger.options.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { OutboxModule } from './outbox/outbox.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
@@ -27,7 +27,9 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     RateLimitModule,
     LoggerModule.forRootAsync({
       inject: [ENV],
-      useFactory: (env: Env) => ({ pinoHttp: buildPinoHttpOptions(env) }),
+      useFactory: (env: Env) => ({
+        pinoHttp: [buildPinoHttpOptions(env), buildLogDestination()],
+      }),
     }),
     PrismaModule,
     LedgerModule,

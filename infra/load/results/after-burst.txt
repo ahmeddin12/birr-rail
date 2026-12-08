@@ -1,0 +1,52 @@
+# after-burst: webhooks
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{name:POST /v1/webhooks/sandbox}
+    ✓ 'p(95)<5000' p(95)=322.61ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{name:POST /v1/webhooks/sandbox}
+    ✓ 'count>0' count=1000
+
+    iteration_duration{scenario:burst}
+    ✓ 'max<60000' max=454.34ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1000    63.737412/s
+    checks_succeeded...: 100.00% 1000 out of 1000
+    checks_failed......: 0.00%   0 out of 1000
+
+    ✓ accepted (200)
+
+    HTTP
+    http_req_duration......................: avg=165.56ms min=6.13ms   med=200.02ms p(90)=264.02ms p(95)=311.08ms p(99)=345.03ms max=727.07ms
+      { expected_response:true }...........: avg=165.56ms min=6.13ms   med=200.02ms p(90)=264.02ms p(95)=311.08ms p(99)=345.03ms max=727.07ms
+      { name:POST /v1/webhooks/sandbox }...: avg=220.71ms min=100.13ms med=214.22ms p(90)=285.2ms  p(95)=322.61ms p(99)=359.93ms max=409.62ms
+    http_req_failed........................: 0.00%  0 out of 1400
+    http_reqs..............................: 1400   89.232377/s
+      { name:POST /v1/webhooks/sandbox }...: 1000   63.737412/s
+
+    EXECUTION
+    iteration_duration.....................: avg=222.53ms min=100.51ms med=214.84ms p(90)=290.35ms p(95)=325.65ms p(99)=386.57ms max=454.34ms
+      { scenario:burst }...................: avg=222.53ms min=100.51ms med=214.84ms p(90)=290.35ms p(95)=325.65ms p(99)=386.57ms max=454.34ms
+    iterations.............................: 1000   63.737412/s
+    vus....................................: 50     min=0         max=50
+    vus_max................................: 50     min=50        max=50
+
+    NETWORK
+    data_received..........................: 887 kB 57 kB/s
+    data_sent..............................: 534 kB 34 kB/s
+
+## Checked in the database
+Worker drained the queue 6.6 s after the burst ended
+Stored events: 800 of 1000 deliveries (duplicates are stored once); processed: 800
+Payments succeeded: 200 of 200; payment.succeeded announced: 200; ledger captures: 200
+OK: every payment moved once, announced once, posted once

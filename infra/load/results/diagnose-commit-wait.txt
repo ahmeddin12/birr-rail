@@ -1,0 +1,55 @@
+# diagnose-commit-wait: payments at 50/s for 90s
+Machine: Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz, 8 threads, 16 GB; Node v24.18.0
+DIAGNOSIS ONLY: synchronous_commit is off for this run
+█ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration{scenario:create_payments}
+    ✓ 'p(95)<5000' p(95)=1.47s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_payments}
+    ✓ 'count>0' count=4457
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9508    79.211719/s
+    checks_succeeded...: 100.00% 9508 out of 9508
+    checks_failed......: 0.00%   0 out of 9508
+
+    ✓ answered 201
+    ✓ a retry returns the first payment, not a new one
+
+    CUSTOM
+    first_creates....................: 4274   35.606951/s
+    replays..........................: 480    3.998909/s
+
+    HTTP
+    http_req_duration................: avg=380.94ms min=9.42ms med=124.34ms p(90)=1.13s p(95)=1.42s p(99)=2.22s max=2.61s
+      { expected_response:true }.....: avg=380.94ms min=9.42ms med=124.34ms p(90)=1.13s p(95)=1.42s p(99)=2.22s max=2.61s
+      { scenario:create_payments }...: avg=401.46ms min=9.42ms med=145.99ms p(90)=1.16s p(95)=1.47s p(99)=2.23s max=2.61s
+    http_req_failed..................: 0.00%  0 out of 4754
+    http_reqs........................: 4754   39.60586/s
+      { scenario:create_payments }...: 4457   37.131535/s
+
+    EXECUTION
+    dropped_iterations...............: 46     0.383229/s
+    iteration_duration...............: avg=382.16ms min=9.91ms med=124.96ms p(90)=1.13s p(95)=1.42s p(99)=2.23s max=2.61s
+    iterations.......................: 4754   39.60586/s
+    vus..............................: 6      min=1         max=86 
+    vus_max..........................: 102    min=60        max=102
+
+    NETWORK
+    data_received....................: 4.8 MB 40 kB/s
+    data_sent........................: 1.4 MB 11 kB/s
+time="2026-12-08T08:20:58Z" level=warning msg="Insufficient VUs, reached 10 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=warm_up
+
+## Checked in the database
+Payments: 4274; keys whose answer names a payment: 4274, naming 4274 distinct payments; creates the clients saw: 4274
+Answers by status: 201 x4274
+OK: every payment came from exactly one key; no retry made a second one
