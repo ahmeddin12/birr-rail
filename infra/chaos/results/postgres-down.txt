@@ -1,0 +1,67 @@
+# chaos: postgres-down, 4 orders a second
+  59 s  Postgres stopped
+  85 s  Postgres back and healthy
+ 125 s  traffic stopped after 347 orders; waiting for every order to finish
+ 125 s  orders ended: 347 paid
+ 127 s  queues drained 1.6 s after the last order finished
+
+## Checked in the database
+OK      no order paid twice: 0 references with more than one live payment
+OK      every paid order succeeded: 347 paid orders; payments: succeeded 347
+OK      every provider webhook processed: 0 not processed
+OK      every merchant event delivered at least once: 694 distinct events received, 8 of them again; 0 never
+OK      every delivery genuinely signed: 0 with a bad signature
+OK      every payment version matches its history: 0 mismatched
+OK      every status change announced exactly once: difference 0
+OK      one ledger capture per succeeded payment: 347 captures
+OK      every ledger posting balances: 0 unbalanced
+
+## What the clients saw, by second (answer x count)
+  59 s  500 x1, internal_error x1
+  60 s  500 x1, internal_error x3
+  61 s  500 x1, internal_error x3
+  62 s  500 x1, internal_error x4
+  63 s  500 x1, internal_error x6
+  64 s  internal_error x9, 500 x1
+  65 s  500 x1, internal_error x9
+  66 s  500 x1, internal_error x9
+  67 s  internal_error x12, 500 x1
+  68 s  internal_error x13, 500 x1
+  69 s  internal_error x13, 500 x1
+  70 s  internal_error x15, 500 x1
+  71 s  internal_error x16, 500 x1
+  72 s  internal_error x17, 500 x1
+  73 s  internal_error x21, 500 x1
+  74 s  internal_error x16, 500 x1
+  75 s  internal_error x19, 500 x1
+  76 s  internal_error x25, 500 x1
+  77 s  internal_error x24, 500 x1
+  78 s  internal_error x13, 500 x1
+  79 s  internal_error x1, 303 x1, 200 x1
+(seconds with only successful answers left out)
+
+## Health and readiness, where they changed
+  29 s health 200 ready 200
+  59 s health 200 ready 503
+  80 s health 200 ready 200
+
+## Queues, every 5 seconds
+  33 s  webhooks waiting 1, events to deliver 6, delivered 31
+  38 s  webhooks waiting 2, events to deliver 11, delivered 60
+  43 s  webhooks waiting 1, events to deliver 5, delivered 102
+  48 s  webhooks waiting 0, events to deliver 4, delivered 140
+  53 s  webhooks waiting 3, events to deliver 11, delivered 169
+  59 s  (database unreachable)
+  64 s  (database unreachable)
+  69 s  (database unreachable)
+  74 s  (database unreachable)
+  79 s  webhooks waiting 0, events to deliver 8, delivered 213
+  84 s  webhooks waiting 1, events to deliver 13, delivered 394
+  89 s  webhooks waiting 3, events to deliver 12, delivered 433
+  94 s  webhooks waiting 2, events to deliver 16, delivered 464
+  99 s  webhooks waiting 0, events to deliver 14, delivered 505
+ 104 s  webhooks waiting 3, events to deliver 12, delivered 544
+ 109 s  webhooks waiting 1, events to deliver 17, delivered 574
+ 114 s  webhooks waiting 4, events to deliver 13, delivered 615
+ 119 s  webhooks waiting 1, events to deliver 8, delivered 655
+ 124 s  webhooks waiting 4, events to deliver 5, delivered 695

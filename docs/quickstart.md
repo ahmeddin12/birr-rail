@@ -14,7 +14,7 @@ Otherwise, run it yourself:
 git clone https://github.com/ahmeddin12/birr-rail.git
 cd birr-rail
 pnpm install
-pnpm infra:up                            # Postgres and Redis, in Docker
+pnpm infra:up                            # Postgres, in Docker
 cp apps/api/.env.example apps/api/.env   # then fill in the two required secrets: the file shows how
 pnpm build
 pnpm --filter @birr-rail/api db:deploy   # create the tables

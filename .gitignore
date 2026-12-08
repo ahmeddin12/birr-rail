@@ -34,3 +34,6 @@ docs/*.pdf
 # Load-test logs: large, and reproducible with infra/load/run.mjs
 infra/load/results/*.log
 infra/load/results/*.cpuprofile
+
+# Chaos-test logs
+infra/chaos/results/*.log

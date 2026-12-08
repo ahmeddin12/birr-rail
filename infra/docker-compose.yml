@@ -25,20 +25,8 @@ services:
       timeout: 5s
       retries: 20
 
-  redis:
-    image: redis:7
-    # BullMQ requires noeviction; AOF so queued jobs survive a container restart.
-    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
-    ports:
-      - '127.0.0.1:${BIRRRAIL_REDIS_PORT:-6390}:6379'
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 3s
-      retries: 20
+# No Redis: Postgres is the queue (provider webhooks and the outbox are tables claimed with
+# FOR UPDATE SKIP LOCKED), so a job and the change it belongs to commit together.
 
 volumes:
   pgdata:
-  redisdata:

@@ -6,20 +6,26 @@
 //
 // Writes infra/load/results/<label>.json (k6's summary) and <label>.txt (what this prints);
 // the API's and the worker's logs go to <label>-api.log and <label>-worker.log.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import {
+  ROOT,
+  appEnv,
+  cpuSeconds,
+  createMerchant,
+  freshDatabase,
+  sql as sqlIn,
+  startProcess,
+  waitForHealth,
+} from '../harness.mjs';
 
-const ROOT = resolve(import.meta.dirname, '../..');
-const API_DIR = join(ROOT, 'apps/api');
 const RESULTS = join(ROOT, 'infra/load/results');
-const POSTGRES_CONTAINER = 'birr-rail-postgres-1';
 const DATABASE = 'payments_load';
 const PORT = 3950;
-const SANDBOX_SECRET = 'load-only-sandbox-webhook-secret-0123456789';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -48,48 +54,10 @@ const say = (line) => {
   report.push(line);
 };
 
-/** CPU seconds a process has used so far. */
-function cpuSeconds(pid) {
-  const output =
-    process.platform === 'win32'
-      ? execFileSync(
-          'powershell',
-          ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).TotalProcessorTime.TotalSeconds`],
-          { encoding: 'utf8' },
-        )
-      : execFileSync('ps', ['-o', 'times=', '-p', String(pid)], { encoding: 'utf8' });
-  return Number(output.trim().replace(',', '.'));
-}
-
 /** One SQL statement in the load-test database; returns its first column as text. */
-const sql = (statement, database = DATABASE) =>
-  execFileSync(
-    'docker',
-    ['exec', POSTGRES_CONTAINER, 'psql', '-U', 'birrrail', '-d', database, '-tAc', statement],
-    {
-      encoding: 'utf8',
-    },
-  ).trim();
+const sql = (statement, database = DATABASE) => sqlIn(statement, database);
 
-const env = {
-  ...process.env,
-  NODE_ENV: 'production',
-  BIRRRAIL_PORT: String(PORT),
-  BIRRRAIL_DATABASE_URL: `postgresql://birrrail:birrrail@127.0.0.1:5440/${DATABASE}`,
-  BIRRRAIL_LOG_LEVEL: 'info',
-  BIRRRAIL_SANDBOX_WEBHOOK_SECRET: SANDBOX_SECRET,
-  BIRRRAIL_WEBHOOK_SIGNING_KEY: 'load-only-webhook-signing-key-0123456789abcdef',
-  BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS: 'false',
-  BIRRRAIL_SANDBOX_CHECKOUT_URL: '',
-  BIRRRAIL_SANDBOX_WEBHOOK_URL: '',
-  BIRRRAIL_CHAPA_SECRET_KEY: '',
-  BIRRRAIL_CHAPA_WEBHOOK_SECRET: '',
-  // One client sends everything: the limits would measure themselves, not the system.
-  BIRRRAIL_RATE_LIMIT_PER_IP: '1000000',
-  BIRRRAIL_RATE_LIMIT_PER_MERCHANT: '1000000',
-  BIRRRAIL_METRICS_TOKEN: '',
-  BIRRRAIL_SENTRY_DSN: '',
-};
+const env = appEnv({ database: DATABASE, port: PORT, nodeEnv: 'production' });
 
 say(
   `# ${label}: ${scenario}${scenario === 'payments' ? ` at ${values.rate}/s for ${values.duration}` : ''}`,
@@ -99,37 +67,15 @@ say(
 );
 
 // A fresh database every run, so runs compare.
-sql(`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`, 'payments');
-sql(`CREATE DATABASE ${DATABASE}`, 'payments');
+freshDatabase(DATABASE, env);
 if (values['diagnose-commit-wait']) {
   sql(`ALTER DATABASE ${DATABASE} SET synchronous_commit = off`, 'payments');
   say('DIAGNOSIS ONLY: synchronous_commit is off for this run');
 }
-const migrate = spawnSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
-  cwd: API_DIR,
-  env,
-  shell: process.platform === 'win32',
-  encoding: 'utf8',
-});
-if (migrate.status !== 0) throw new Error(`Migrations failed:\n${migrate.stdout}${migrate.stderr}`);
-const created = execFileSync(process.execPath, ['dist/cli/create-merchant.js', 'Load Test'], {
-  cwd: API_DIR,
-  env,
-  encoding: 'utf8',
-});
-const apiKey = /API key:\s+(brk_test_\S+)/.exec(created)?.[1];
-if (apiKey === undefined) throw new Error('Could not create the load-test merchant');
+const apiKey = createMerchant(env, 'Load Test');
 
-// Logs go straight to a file the child holds itself. Piped through this process, they would
-// stall the API whenever this process is busy (it waits on k6 below) and the pipe filled up.
-const start = (script, name, nodeArgs = [], extraEnv = {}) => {
-  const log = openSync(join(RESULTS, `${label}-${name}.log`), 'w');
-  return spawn(process.execPath, [...nodeArgs, script], {
-    cwd: API_DIR,
-    env: { ...env, ...extraEnv },
-    stdio: ['ignore', log, log],
-  });
-};
+const start = (script, name, nodeArgs = [], extraEnv = {}) =>
+  startProcess(script, join(RESULTS, `${label}-${name}.log`), { ...env, ...extraEnv }, nodeArgs);
 // The worker first: its start-up work should not land on the measured requests.
 const worker = start('dist/worker.js', 'worker');
 const api = values.profile
@@ -147,15 +93,7 @@ const api = values.profile
   : start('dist/main.js', 'api');
 
 try {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break;
-    } catch {
-      // not listening yet
-    }
-    if (attempt > 60) throw new Error('The API did not start');
-    await new Promise((done) => setTimeout(done, 500));
-  }
+  await waitForHealth(PORT);
 
   // Measures that disk stalls and a busy laptop do not move: CPU the API spent per request, and
   // write-ahead log written per payment (pg_stat_wal counts for the whole server).
@@ -178,7 +116,7 @@ try {
       '-e',
       `API_KEY=${apiKey}`,
       '-e',
-      `SANDBOX_SECRET=${SANDBOX_SECRET}`,
+      `SANDBOX_SECRET=${env.BIRRRAIL_SANDBOX_WEBHOOK_SECRET}`,
       '-e',
       `RATE=${values.rate}`,
       '-e',

@@ -44,7 +44,7 @@ Requirements: Node 24, pnpm 11, Docker.
 
 ```sh
 pnpm install
-pnpm infra:up                            # Postgres 16 on 127.0.0.1:5440, Redis 7 on 127.0.0.1:6390
+pnpm infra:up                            # Postgres 16 on 127.0.0.1:5440
 cp apps/api/.env.example apps/api/.env   # then fill in the two required secrets: the file shows how
 pnpm --filter @birr-rail/api db:deploy   # create the tables
 pnpm test                                # unit tests
@@ -77,8 +77,8 @@ The `payments_test` database is created by an init script that only runs on an e
 | `pnpm --filter @birr-rail/dashboard test:smoke` | Console smoke test in a real browser (Playwright), after `pnpm build` |
 | `pnpm --filter @birr-rail/demo-shop test:smoke` | Demo shop smoke test: buy, pay, real webhooks; after `pnpm build`     |
 | `pnpm format`                                   | Format with Prettier (`format:check` in CI)                           |
-| `pnpm infra:up`                                 | Start Postgres and Redis and wait until they are healthy              |
-| `pnpm infra:down`                               | Stop them (data is kept in Docker volumes)                            |
+| `pnpm infra:up`                                 | Start Postgres and wait until it is healthy                           |
+| `pnpm infra:down`                               | Stop it (data is kept in a Docker volume)                             |
 
 ## Repository layout
 
@@ -113,4 +113,5 @@ docs/               Developer guides and design decisions
 - [apps/demo-shop](apps/demo-shop/README.md): the demo shop
 - [docs/security.md](docs/security.md): the security checklist, item by item, with the tests that prove it
 - [docs/load-testing.md](docs/load-testing.md): load test results, and how the bottleneck was found and fixed
+- [docs/runbook.md](docs/runbook.md): running it, what happens when the worker or Postgres fails, routine tasks
 - [docs/DECISIONS.md](docs/DECISIONS.md): design decisions with options and trade-offs

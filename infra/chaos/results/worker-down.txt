@@ -1,0 +1,61 @@
+# chaos: worker-down, 4 orders a second
+  65 s  worker killed
+ 185 s  worker restarted
+ 215 s  traffic stopped after 633 orders; waiting for every order to finish
+ 215 s  orders ended: 633 paid
+ 217 s  queues drained 1.5 s after the last order finished
+
+## Checked in the database
+OK      no order paid twice: 0 references with more than one live payment
+OK      every paid order succeeded: 633 paid orders; payments: succeeded 633
+OK      every provider webhook processed: 0 not processed
+OK      every merchant event delivered at least once: 1266 distinct events received, 0 of them again; 0 never
+OK      every delivery genuinely signed: 0 with a bad signature
+OK      every payment version matches its history: 0 mismatched
+OK      every status change announced exactly once: difference 0
+OK      one ledger capture per succeeded payment: 633 captures
+OK      every ledger posting balances: 0 unbalanced
+
+## What the clients saw, by second (answer x count)
+(seconds with only successful answers left out)
+
+## Health and readiness, where they changed
+  36 s health 200 ready 200
+
+## Queues, every 5 seconds
+  40 s  webhooks waiting 3, events to deliver 10, delivered 28
+  45 s  webhooks waiting 0, events to deliver 6, delivered 67
+  50 s  webhooks waiting 3, events to deliver 12, delivered 98
+  55 s  webhooks waiting 1, events to deliver 0, delivered 143
+  60 s  webhooks waiting 2, events to deliver 11, delivered 166
+  65 s  webhooks waiting 1, events to deliver 1, delivered 212
+  70 s  webhooks waiting 18, events to deliver 19, delivered 212
+  75 s  webhooks waiting 36, events to deliver 36, delivered 212
+  80 s  webhooks waiting 51, events to deliver 51, delivered 212
+  85 s  webhooks waiting 68, events to deliver 69, delivered 212
+  90 s  webhooks waiting 86, events to deliver 86, delivered 212
+  95 s  webhooks waiting 100, events to deliver 100, delivered 212
+ 100 s  webhooks waiting 118, events to deliver 118, delivered 212
+ 105 s  webhooks waiting 136, events to deliver 136, delivered 212
+ 110 s  webhooks waiting 155, events to deliver 155, delivered 212
+ 115 s  webhooks waiting 172, events to deliver 172, delivered 212
+ 120 s  webhooks waiting 188, events to deliver 188, delivered 212
+ 125 s  webhooks waiting 206, events to deliver 206, delivered 212
+ 130 s  webhooks waiting 224, events to deliver 224, delivered 212
+ 135 s  webhooks waiting 242, events to deliver 242, delivered 212
+ 140 s  webhooks waiting 261, events to deliver 261, delivered 212
+ 145 s  webhooks waiting 279, events to deliver 279, delivered 212
+ 150 s  webhooks waiting 298, events to deliver 298, delivered 212
+ 155 s  webhooks waiting 316, events to deliver 317, delivered 212
+ 160 s  webhooks waiting 336, events to deliver 336, delivered 212
+ 165 s  webhooks waiting 355, events to deliver 355, delivered 212
+ 170 s  webhooks waiting 374, events to deliver 374, delivered 212
+ 175 s  webhooks waiting 392, events to deliver 392, delivered 212
+ 180 s  webhooks waiting 409, events to deliver 409, delivered 212
+ 185 s  webhooks waiting 426, events to deliver 427, delivered 212
+ 190 s  webhooks waiting 444, events to deliver 445, delivered 212
+ 195 s  webhooks waiting 460, events to deliver 461, delivered 212
+ 200 s  webhooks waiting 308, events to deliver 498, delivered 382
+ 205 s  webhooks waiting 184, events to deliver 555, delivered 492
+ 210 s  webhooks waiting 49, events to deliver 610, delivered 602
+ 216 s  webhooks waiting 0, events to deliver 8, delivered 1258
