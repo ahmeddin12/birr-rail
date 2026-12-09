@@ -1,0 +1,22 @@
+# What the image build may see: the source and the lockfile, nothing else. No secrets: .env
+# files never reach an image. No local build output: the build makes its own.
+.git
+.github
+.turbo
+docs
+infra
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/src/generated
+**/*.tsbuildinfo
+**/next-env.d.ts
+**/coverage
+**/playwright-report
+**/test-results
+**/*.tgz
+**/*.log
+**/.env
+**/.env.*
+!**/.env.example

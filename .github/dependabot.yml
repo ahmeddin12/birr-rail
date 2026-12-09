@@ -14,3 +14,20 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  # The deployment's base images: Node in the Dockerfile; Caddy, Postgres and restic in Compose.
+  - package-ecosystem: docker
+    directory: /infra/deploy
+    schedule:
+      interval: weekly
+    ignore:
+      # Node's major version follows .node-version, and moves by hand.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker-compose
+    directory: /infra/deploy
+    schedule:
+      interval: weekly
+    ignore:
+      # A new Postgres major version needs its data upgraded, not just a new image.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]

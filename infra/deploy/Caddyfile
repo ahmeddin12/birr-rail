@@ -1,0 +1,28 @@
+# The only door in from the internet. Caddy gets each site a Let's Encrypt certificate, renews
+# it, and redirects http to https. Names ending in .localhost get a certificate from Caddy's own
+# local authority instead, which is how compose.yml runs on a laptop.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	header {
+		# A year, this name only: subdomains and the preload list are a decision for the domain.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+# The API, the Sandbox's checkout page and the API reference (/docs).
+{$API_DOMAIN} {
+	import common
+	# For a scraper on the internal network only, whatever its token says.
+	@metrics path_regexp (?i)^/metrics(/|$)
+	respond @metrics 404
+	reverse_proxy api:3000
+}
+
+{$SHOP_DOMAIN} {
+	import common
+	reverse_proxy demo-shop:3200
+}

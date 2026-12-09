@@ -114,4 +114,5 @@ docs/               Developer guides and design decisions
 - [docs/security.md](docs/security.md): the security checklist, item by item, with the tests that prove it
 - [docs/load-testing.md](docs/load-testing.md): load test results, and how the bottleneck was found and fixed
 - [docs/runbook.md](docs/runbook.md): running it, what happens when the worker or Postgres fails, routine tasks
+- [docs/deploying.md](docs/deploying.md): a public sandbox on one server with Docker Compose and Caddy, nightly backups, restoring
 - [docs/DECISIONS.md](docs/DECISIONS.md): design decisions with options and trade-offs

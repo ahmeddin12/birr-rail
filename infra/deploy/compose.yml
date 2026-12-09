@@ -1,0 +1,199 @@
+# A public Birr Rail sandbox on one server: docs/deploying.md says how to run it.
+# Settings and secrets come from .env next to this file (copy .env.example), and stay there.
+# Only Caddy is reachable from the internet. The Console listens on the server's loopback only.
+name: birr-rail-production
+
+x-api-image: &api-image
+  image: birr-rail-api:${BIRRRAIL_IMAGE_TAG:-local}
+  build:
+    context: ../..
+    dockerfile: infra/deploy/Dockerfile
+    target: api
+
+# Logs are JSON on stdout. Docker's default keeps them forever; this keeps about 50 MB each.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+# The apps need no Linux privileges at all.
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-api-environment: &api-environment
+  NODE_ENV: production
+  BIRRRAIL_DATABASE_URL: postgresql://birrrail:${BIRRRAIL_DB_PASSWORD:?set it in .env}@postgres:5432/payments
+  BIRRRAIL_SANDBOX_WEBHOOK_SECRET: ${BIRRRAIL_SANDBOX_WEBHOOK_SECRET:?set it in .env}
+  BIRRRAIL_WEBHOOK_SIGNING_KEY: ${BIRRRAIL_WEBHOOK_SIGNING_KEY:?set it in .env}
+  # Customers open the Sandbox's checkout page through Caddy. Its webhooks stay inside the
+  # API's own container (the default, localhost).
+  BIRRRAIL_SANDBOX_CHECKOUT_URL: https://${API_DOMAIN:?set it in .env}/sandbox/checkout
+  # Caddy is the one proxy in front: believe its X-Forwarded-For, and nothing further back.
+  BIRRRAIL_TRUST_PROXY_HOPS: 1
+  BIRRRAIL_METRICS_TOKEN: ${BIRRRAIL_METRICS_TOKEN:-}
+  BIRRRAIL_SENTRY_DSN: ${BIRRRAIL_SENTRY_DSN:-}
+  # Test mode only: a live key stops the API and the worker at startup.
+  BIRRRAIL_CHAPA_SECRET_KEY: ${BIRRRAIL_CHAPA_SECRET_KEY:-}
+  BIRRRAIL_CHAPA_WEBHOOK_SECRET: ${BIRRRAIL_CHAPA_WEBHOOK_SECRET:-}
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set it in .env}
+      SHOP_DOMAIN: ${SHOP_DOMAIN:?set it in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set it in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and their keys: keep this volume, or Let's Encrypt is asked again.
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # Inside the server, the API's name leads straight to Caddy: the demo shop calls
+        # https://<API_DOMAIN> like any merchant, and the call never leaves the server.
+        aliases: ['${API_DOMAIN:?set it in .env}']
+    logging: *logging
+
+  postgres:
+    image: postgres:16.16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      # Read once, by postgres/init.sql, when the data volume is empty.
+      BIRRRAIL_DB_PASSWORD: ${BIRRRAIL_DB_PASSWORD:?set it in .env}
+      DEMO_SHOP_DB_PASSWORD: ${DEMO_SHOP_DB_PASSWORD:?set it in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+      # Dumps on their way to and from the backups, for as long as backup.sh or restore.sh runs.
+      - backup-staging:/backup
+    healthcheck:
+      # Over TCP: while init.sql runs, the server listens on its unix socket only.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  # One-off: applies new migrations, then exits. The API and the worker wait for it.
+  migrate:
+    <<: [*api-image, *hardened]
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    environment:
+      BIRRRAIL_DATABASE_URL: postgresql://birrrail:${BIRRRAIL_DB_PASSWORD:?set it in .env}@postgres:5432/payments
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    <<: [*api-image, *hardened]
+    restart: unless-stopped
+    environment: *api-environment
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - --eval
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  # Provider webhooks, deliveries to merchants and the scheduled jobs. Safe to run several.
+  worker:
+    <<: [*api-image, *hardened]
+    command: ['node', '--enable-source-maps', 'dist/worker.js']
+    restart: unless-stopped
+    environment: *api-environment
+    read_only: true
+    tmpfs: [/tmp]
+    # Long enough for the batches in hand to finish after SIGTERM.
+    stop_grace_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  demo-shop:
+    <<: *hardened
+    image: birr-rail-demo-shop:${BIRRRAIL_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile
+      target: demo-shop
+    restart: unless-stopped
+    environment:
+      # Over https, through Caddy: the SDK sends an API key over plain http to localhost only.
+      BIRRRAIL_API_URL: https://${API_DOMAIN:?set it in .env}
+      # Created after the first start: docs/deploying.md.
+      BIRRRAIL_API_KEY: ${DEMO_SHOP_API_KEY:-}
+      BIRRRAIL_WEBHOOK_SECRET: ${DEMO_SHOP_WEBHOOK_SECRET:-}
+      DEMO_SHOP_DATABASE_URL: postgresql://demo_shop:${DEMO_SHOP_DB_PASSWORD:?set it in .env}@postgres:5432/demo_shop
+      DEMO_SHOP_URL: https://${SHOP_DOMAIN:?set it in .env}
+    depends_on:
+      api:
+        condition: service_healthy
+      caddy:
+        condition: service_started
+    logging: *logging
+
+  # The Console, for whoever runs this server: http://localhost:3100 through an SSH tunnel.
+  # Not on the internet: the public sandbox is the demo shop and the docs.
+  dashboard:
+    <<: *hardened
+    image: birr-rail-dashboard:${BIRRRAIL_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: infra/deploy/Dockerfile
+      target: dashboard
+    restart: unless-stopped
+    environment:
+      # Plain http, but only between two containers on this server.
+      BIRRRAIL_API_URL: http://api:3000
+    ports:
+      - '127.0.0.1:3100:3100'
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  # Not a service: backup.sh and restore.sh run restic in it. The repository must be off this
+  # server, or a lost server takes its backups with it.
+  backup:
+    image: restic/restic:0.20.0
+    profiles: [tools]
+    # restic records the host name; a fixed one keeps every snapshot in the same series.
+    hostname: birr-rail
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - backup-staging:/backup
+      - restic-cache:/root/.cache/restic
+
+volumes:
+  pgdata:
+  caddy-data:
+  caddy-config:
+  backup-staging:
+  restic-cache:

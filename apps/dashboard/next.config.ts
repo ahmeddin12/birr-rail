@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 /**
@@ -14,6 +15,12 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // The Docker image runs .next/standalone, the server and only the files it needs, traced from
+  // the monorepo root (infra/deploy/Dockerfile). `next start` does not support it.
+  ...(process.env.BIRRRAIL_NEXT_STANDALONE === '1' && {
+    output: 'standalone',
+    outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
+  }),
   poweredByHeader: false,
   headers() {
     return Promise.resolve([{ source: '/:path*', headers: securityHeaders }]);

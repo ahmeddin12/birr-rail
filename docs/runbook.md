@@ -1,6 +1,6 @@
 # Runbook
 
-> **Sandbox only.** Birr Rail never moves real money. This page is for whoever runs it: how to tell it is healthy, what happens when part of it fails, and the routine tasks.
+> **Sandbox only.** Birr Rail never moves real money. This page is for whoever runs it: how to tell it is healthy, what happens when part of it fails, and the routine tasks. Setting up a server is in [deploying.md](deploying.md).
 
 ## What runs
 
@@ -73,8 +73,8 @@ Load tests on Docker Desktop showed Postgres pausing for 5–15 seconds now and 
 - **A merchant's API key leaked.** Create a new key first (a merchant must always keep one active), switch to it, then revoke the leaked one in the Console under **API keys**. Revoking also signs out any Console session opened with it.
 - **A merchant's webhook secret leaked.** Rotate it in the Console under **Settings**, or with `PUT /v1/merchant/webhook-endpoint` and `"rotate_secret": true`. The old secret stops at once, so the merchant must deploy the new one straight away. Deliveries waiting to be retried are signed with the new one.
 - **`BIRRRAIL_WEBHOOK_SIGNING_KEY` leaked.** Every merchant's webhook secret is derived from it, so changing it changes all of them at once, and every merchant must take a new secret. Do it only if it leaked.
-- **A new version.** Run the migrations first (`pnpm --filter @birr-rail/api db:deploy`), then restart the worker and the API. If the old version keeps serving while the migration runs, read the migration's SQL first: nothing yet checks that each one suits the version before it.
-- **Backups.** These come with the deployment kit.
+- **A new version.** Run the migrations first (`pnpm --filter @birr-rail/api db:deploy`), then restart the worker and the API. The deployment kit does both, in that order, with `docker compose up --detach --build` ([deploying.md](deploying.md#updating)). If the old version keeps serving while the migration runs, read the migration's SQL first: nothing yet checks that each one suits the version before it.
+- **Backups.** Nightly, encrypted, to storage off the server, and a restore that has been tried: [deploying.md](deploying.md#backups).
 
 ## Running the chaos tests
 

@@ -69,3 +69,42 @@ jobs:
         run: pnpm --filter @birr-rail/dashboard test:smoke
       - name: Demo shop smoke test (buy, pay, the worker delivers signed webhooks)
         run: pnpm --filter @birr-rail/demo-shop test:smoke
+
+  images:
+    name: Deployment images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # infra/deploy/compose.yml as a server runs it, with throwaway secrets. An image can build
+      # and still fail to start, so each app must answer through Caddy.
+      - name: Write a throwaway .env
+        working-directory: infra/deploy
+        run: |
+          {
+            echo API_DOMAIN=api.localhost
+            echo SHOP_DOMAIN=shop.localhost
+            echo ACME_EMAIL=ci@example.com
+            for name in POSTGRES_PASSWORD BIRRRAIL_DB_PASSWORD DEMO_SHOP_DB_PASSWORD \
+              BIRRRAIL_SANDBOX_WEBHOOK_SECRET BIRRRAIL_WEBHOOK_SIGNING_KEY BIRRRAIL_METRICS_TOKEN; do
+              echo "$name=$(openssl rand -hex 32)"
+            done
+          } > .env
+      - name: Build the images
+        working-directory: infra/deploy
+        run: docker compose build api dashboard demo-shop
+      - name: Start the stack
+        working-directory: infra/deploy
+        run: docker compose up --detach
+      - name: Each app answers through Caddy, and /metrics does not
+        run: |
+          get() { curl --silent --show-error --insecure --retry 10 --retry-delay 3 --retry-all-errors \
+            --resolve api.localhost:443:127.0.0.1 --resolve shop.localhost:443:127.0.0.1 "$@"; }
+          get --fail https://api.localhost/ready
+          get --fail --output /dev/null https://shop.localhost/
+          get --fail --output /dev/null http://127.0.0.1:3100/login
+          test "$(get --output /dev/null --write-out '%{http_code}' https://api.localhost/metrics)" = 404
+      - name: Logs
+        if: failure()
+        working-directory: infra/deploy
+        run: docker compose logs
