@@ -4,3 +4,7 @@
 fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/test-fetch.ts:generic-api-key:67
 fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/webhooks.spec.ts:generic-api-key:7
 cfb83535371b4d8ae57404251705e698d4a14c08:packages/provider-kit/src/webhook-signature.spec.ts:generic-api-key:11
+# Made-up live-looking keys the SDK must refuse: brk_live_ keys do not exist, and the other is
+# a truncated look-alike.
+fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/client.spec.ts:generic-api-key:14
+fa61505f198d851f2e99285b6a6904c06fffaf4f:packages/sdk/src/client.spec.ts:generic-api-key:15
