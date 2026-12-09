@@ -14,8 +14,8 @@ catalog:
   # 6.0.x on purpose: typescript-eslint supports <6.1.0 and ts tooling is not yet TS 7 compatible.
   typescript: ~6.0.3
   '@types/node': ^24.0.0
-  vite: ^8.0.0
-  vitest: ^5.0.0
+  vite: ^8.4.1
+  vitest: ^5.1.2
   zod: ^4.0.0
 
 # Patched releases of vulnerable transitive dependencies, until their parents update
