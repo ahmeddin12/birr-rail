@@ -34,6 +34,11 @@ export default defineConfig(
     },
   },
   {
+    // Nest declares its bootstrap options as classes, and documents passing a plain object.
+    files: ['apps/api/src/app.setup.ts', 'apps/api/src/worker.ts', 'apps/api/src/cli/**'],
+    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
+  },
+  {
     files: ['**/*.{js,mjs,cjs}'],
     extends: [tseslint.configs.disableTypeChecked],
   },

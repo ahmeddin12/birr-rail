@@ -37,7 +37,7 @@ const listPaymentsQuerySchema = pageQuerySchema
       query.created_from === undefined ||
       query.created_to === undefined ||
       new Date(query.created_from) < new Date(query.created_to),
-    { path: ['created_to'], message: 'must be later than created_from' },
+    { path: ['created_to'], error: 'must be later than created_from' },
   );
 
 type ListPaymentsQuery = z.output<typeof listPaymentsQuerySchema>;

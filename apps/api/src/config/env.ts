@@ -85,12 +85,12 @@ const envSchema = z
       (env.BIRRRAIL_CHAPA_WEBHOOK_SECRET === undefined),
     {
       path: ['BIRRRAIL_CHAPA_WEBHOOK_SECRET'],
-      message: 'set together with BIRRRAIL_CHAPA_SECRET_KEY: Chapa needs both or neither',
+      error: 'set together with BIRRRAIL_CHAPA_SECRET_KEY: Chapa needs both or neither',
     },
   )
   .refine((env) => !(env.NODE_ENV === 'production' && env.BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS), {
     path: ['BIRRRAIL_WEBHOOK_ALLOW_PRIVATE_TARGETS'],
-    message: 'must not be enabled in production: it switches off SSRF protection',
+    error: 'must not be enabled in production: it switches off SSRF protection',
   })
   // Derived from the port rather than fixed to 3000: moving the API to another port must not
   // leave the Sandbox posting webhooks to whatever else listens on 3000.
