@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 810" width="1000" height="810" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">How a payment moves through Birr Rail</title>
+  <desc id="desc">The customer buys in the merchant's shop. The shop creates a payment through the Birr Rail API with an Idempotency-Key. The API creates it at the payment provider, where the customer pays. The provider sends a signed webhook to the API, which stores it once. A worker asks the provider for the real status, records the change in Postgres in one transaction, and delivers a signed webhook to the merchant's endpoint until it is accepted. The Console reads through the API. Postgres holds everything durable, including both queues.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/>
+    </marker>
+    <style>
+      .box { stroke-width: 1.5; }
+      .ext { fill: #f6f8fa; stroke: #8c959f; }
+      .birr { fill: #ddf4ff; stroke: #0969da; }
+      .db { fill: #dafbe1; stroke: #1a7f37; }
+      .h { font-size: 15px; font-weight: 600; fill: #1f2328; }
+      .s { font-size: 12px; fill: #59636e; }
+      .t { font-size: 12.5px; fill: #1f2328; }
+      .step { font-size: 13px; fill: #1f2328; }
+      .mid { text-anchor: middle; }
+      .flow { stroke: #1f2328; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+      .both { marker-start: url(#arrow); }
+      .badge { fill: #0969da; stroke: #ffffff; stroke-width: 2; }
+      .num { font-size: 11px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="999" height="809" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="30" y="46" class="h" style="font-size: 18px">How a payment moves through Birr Rail</text>
+  <rect x="760" y="31" width="14" height="14" rx="3" class="box birr"/>
+  <text x="781" y="43" class="s">Birr Rail</text>
+  <rect x="850" y="31" width="14" height="14" rx="3" class="box ext"/>
+  <text x="871" y="43" class="s">outside it</text>
+
+  <!-- Row 1: the customer, the provider, the merchant's webhook endpoint -->
+  <rect x="30" y="80" width="180" height="90" rx="8" class="box ext"/>
+  <text x="120" y="118" class="h mid">Customer's browser</text>
+  <text x="120" y="140" class="s mid">in the demo shop</text>
+
+  <rect x="360" y="80" width="280" height="90" rx="8" class="box ext"/>
+  <text x="500" y="110" class="h mid">Payment provider</text>
+  <text x="500" y="132" class="s mid">Birr Rail Sandbox · Chapa, test mode</text>
+  <text x="500" y="150" class="s mid">hosts the checkout page</text>
+
+  <rect x="800" y="80" width="170" height="90" rx="8" class="box ext"/>
+  <text x="885" y="104" class="h mid">Merchant's webhook</text>
+  <text x="885" y="122" class="h mid">endpoint</text>
+  <text x="885" y="143" class="s mid">checks the signature,</text>
+  <text x="885" y="160" class="s mid">ignores repeats</text>
+
+  <!-- Row 2: the merchant's server, the API, the worker -->
+  <rect x="30" y="240" width="180" height="100" rx="8" class="box ext"/>
+  <text x="120" y="272" class="h mid">Merchant's server</text>
+  <text x="120" y="294" class="s mid">the demo shop, using</text>
+  <text x="120" y="312" class="s mid">@birr-rail/sdk</text>
+
+  <rect x="330" y="240" width="300" height="170" rx="8" class="box birr"/>
+  <text x="345" y="268" class="h">Birr Rail API</text>
+  <text x="345" y="287" class="s">NestJS, behind Caddy (HTTPS)</text>
+  <text x="345" y="312" class="t">• one payment per Idempotency-Key</text>
+  <text x="345" y="334" class="t">• provider webhooks: signature checked,</text>
+  <text x="357" y="356" class="t">stored once, answered at once</text>
+  <text x="345" y="378" class="t">• the Sandbox checkout, the Console's API</text>
+
+  <rect x="700" y="240" width="270" height="170" rx="8" class="box birr"/>
+  <text x="715" y="268" class="h">Worker</text>
+  <text x="715" y="287" class="s">several can run side by side</text>
+  <text x="715" y="312" class="t">• provider webhooks: verified with the</text>
+  <text x="727" y="334" class="t">provider, then one transaction</text>
+  <text x="715" y="356" class="t">• merchant webhooks: signed, retried</text>
+  <text x="715" y="378" class="t">• expiry, refunds, reconciliation</text>
+
+  <!-- Row 3: the Console, Postgres -->
+  <rect x="30" y="480" width="180" height="80" rx="8" class="box birr"/>
+  <text x="120" y="512" class="h mid">Birr Rail Console</text>
+  <text x="120" y="532" class="s mid">payments, keys and</text>
+  <text x="120" y="549" class="s mid">failed deliveries</text>
+
+  <path d="M330,482 a320,12 0 0,1 640,0 v126 a320,12 0 0,1 -640,0 z" class="box db"/>
+  <ellipse cx="650" cy="482" rx="320" ry="12" class="box db"/>
+  <text x="350" y="518" class="h">Postgres 16</text>
+  <text x="448" y="518" class="s">everything durable, the queues included</text>
+  <text x="350" y="546" class="t">payments and their history</text>
+  <text x="350" y="568" class="t">idempotency keys</text>
+  <text x="350" y="590" class="t">API keys, Console sessions</text>
+  <text x="560" y="546" class="t">provider webhook events (queue)</text>
+  <text x="560" y="568" class="t">outbox events (queue)</text>
+  <text x="560" y="590" class="t">job leases</text>
+  <text x="780" y="546" class="t">ledger: double entry,</text>
+  <text x="780" y="568" class="t">balanced by the database</text>
+  <text x="780" y="590" class="t">reconciliation runs</text>
+
+  <!-- Flows -->
+  <path d="M120,170 V240" class="flow"/>
+  <path d="M210,125 H360" class="flow"/>
+  <path d="M210,290 H330" class="flow"/>
+  <path d="M430,240 V170" class="flow"/>
+  <path d="M560,170 V240" class="flow"/>
+  <path d="M740,240 V125 H640" class="flow"/>
+  <path d="M885,240 V170" class="flow"/>
+  <path d="M480,410 V470" class="flow both"/>
+  <path d="M835,410 V470" class="flow both"/>
+  <path d="M210,520 H280 V390 H330" class="flow"/>
+
+  <circle cx="120" cy="205" r="10" class="badge"/><text x="120" y="209" class="num">1</text>
+  <circle cx="270" cy="290" r="10" class="badge"/><text x="270" y="294" class="num">2</text>
+  <circle cx="430" cy="205" r="10" class="badge"/><text x="430" y="209" class="num">3</text>
+  <circle cx="285" cy="125" r="10" class="badge"/><text x="285" y="129" class="num">4</text>
+  <circle cx="560" cy="205" r="10" class="badge"/><text x="560" y="209" class="num">5</text>
+  <circle cx="740" cy="190" r="10" class="badge"/><text x="740" y="194" class="num">6</text>
+  <circle cx="885" cy="205" r="10" class="badge"/><text x="885" y="209" class="num">7</text>
+
+  <!-- The steps -->
+  <line x1="30" y1="640" x2="970" y2="640" stroke="#d0d7de"/>
+  <circle cx="39" cy="664" r="9" class="badge"/><text x="39" y="668" class="num">1</text>
+  <text x="56" y="668" class="step">The customer buys in the shop.</text>
+  <circle cx="39" cy="688" r="9" class="badge"/><text x="39" y="692" class="num">2</text>
+  <text x="56" y="692" class="step">The shop creates a payment with the SDK and an</text>
+  <text x="56" y="710" class="step">Idempotency-Key: a retry returns the same payment.</text>
+  <circle cx="39" cy="730" r="9" class="badge"/><text x="39" y="734" class="num">3</text>
+  <text x="56" y="734" class="step">Birr Rail creates it at the provider and sends the</text>
+  <text x="56" y="752" class="step">customer to the provider's checkout page.</text>
+  <circle cx="39" cy="772" r="9" class="badge"/><text x="39" y="776" class="num">4</text>
+  <text x="56" y="776" class="step">The customer pays there.</text>
+
+  <circle cx="519" cy="664" r="9" class="badge"/><text x="519" y="668" class="num">5</text>
+  <text x="536" y="668" class="step">The provider sends a signed webhook: checked, stored</text>
+  <text x="536" y="686" class="step">once, answered at once.</text>
+  <circle cx="519" cy="706" r="9" class="badge"/><text x="519" y="710" class="num">6</text>
+  <text x="536" y="710" class="step">A worker asks the provider for the real status, then</text>
+  <text x="536" y="728" class="step">records the change, its history, the ledger posting</text>
+  <text x="536" y="746" class="step">and the merchant's event in one transaction.</text>
+  <circle cx="519" cy="766" r="9" class="badge"/><text x="519" y="770" class="num">7</text>
+  <text x="536" y="770" class="step">A worker delivers the event, signed, until the</text>
+  <text x="536" y="788" class="step">merchant's endpoint accepts it.</text>
+</svg>
