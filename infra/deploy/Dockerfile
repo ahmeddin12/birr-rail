@@ -7,7 +7,7 @@
 # production dependencies. No secret is ever in an image: the apps read them from the
 # environment when they start, and Dockerfile.dockerignore keeps every .env file out.
 
-FROM node:24.23.0-trixie-slim AS node
+FROM node:24.24.0-trixie-slim AS node
 
 FROM node AS build
 # Prisma picks the migration engine to download by the OpenSSL it finds.
